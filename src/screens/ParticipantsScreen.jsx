@@ -64,10 +64,10 @@ export const ParticipantsScreen = () => {
     });
   }, [eventRegistrations, searchQuery, filterStatus]);
 
-  const handleCheckInCode = (codeToScan) => {
+  const handleCheckInCode = async (codeToScan) => {
     if (!codeToScan.trim()) return;
 
-    const result = checkInTicket(codeToScan, currentEventId);
+    const result = await checkInTicket(codeToScan, currentEventId);
     setScannerResult(result);
     setInputCode('');
 

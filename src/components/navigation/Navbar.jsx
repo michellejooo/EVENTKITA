@@ -237,8 +237,8 @@ export const Navbar = () => {
               {isRoleDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                    <p className="text-xs font-bold text-slate-900 font-display">Uji Coba Hak Akses Role</p>
-                    <p className="text-[11px] text-slate-500">Pilih peran untuk melihat navigasi & fitur:</p>
+                    <p className="text-xs font-bold text-slate-900 font-display">Masuk / Ganti Akun Role</p>
+                    <p className="text-[11px] text-slate-500">Pilih peran untuk autentikasi ke akun terkait:</p>
                   </div>
 
                   <button
@@ -280,17 +280,19 @@ export const Navbar = () => {
                     {currentRole === 'admin' && <span className="w-2 h-2 rounded-full bg-[#4930A8]" />}
                   </button>
 
-                  <div className="pt-2 mt-1 border-t border-slate-100 px-2 flex justify-between">
-                    <button
-                      onClick={() => {
-                        resetAllData();
-                        setIsRoleDropdownOpen(false);
-                      }}
-                      className="text-[11px] text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium py-1"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Reset Data Demo
-                    </button>
-                  </div>
+                  {currentRole === 'admin' && (
+                    <div className="pt-2 mt-1 border-t border-slate-100 px-2 flex justify-between">
+                      <button
+                        onClick={() => {
+                          resetAllData();
+                          setIsRoleDropdownOpen(false);
+                        }}
+                        className="text-[11px] text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium py-1"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Reset Data Demo
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

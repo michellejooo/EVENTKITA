@@ -129,7 +129,7 @@ export const ManageEventScreen = () => {
     setSpeakers(updated);
   };
 
-  const handleSave = (status) => {
+  const handleSave = async (status) => {
     if (!validateForm()) return;
 
     const eventPayload = {
@@ -169,7 +169,8 @@ export const ManageEventScreen = () => {
       createdAt: existingEvent ? existingEvent.createdAt : new Date().toISOString(),
     };
 
-    saveEventItem(eventPayload);
+    const ok = await saveEventItem(eventPayload);
+    if (!ok) return;
     if (currentUser?.role === 'admin') {
       navigateTo('admin-dashboard');
     } else {

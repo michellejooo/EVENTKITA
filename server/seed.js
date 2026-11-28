@@ -1,20 +1,11 @@
-const USERS_KEY = 'eventkita_users_v2';
-const CURRENT_USER_KEY = 'eventkita_current_user_v2';
-const EVENTS_KEY = 'eventkita_events_v2';
-const REGISTRATIONS_KEY = 'eventkita_registrations_v2';
-const DOCUMENTATION_KEY = 'eventkita_documentation_v2';
-const REPORTS_KEY = 'eventkita_reports_v2';
-const CATEGORIES_KEY = 'eventkita_categories_v2';
-
-// Initial Seed Users (1 akun per role lengkap dengan username/email & password)
 export const SEED_USERS = [
   {
     id: 'user-mhs-1',
     name: 'Budi Santoso',
     email: 'budi@mahasiswa.ac.id',
-    password: 'mahasiswa123',
     role: 'mahasiswa',
     nim: '13521045',
+    organization: null,
     faculty: 'Fakultas Ilmu Komputer & Desain',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
     phone: '081234567890',
@@ -25,7 +16,6 @@ export const SEED_USERS = [
     id: 'user-panitia-1',
     name: 'Siti Rahma Putri',
     email: 'siti@panitia.ac.id',
-    password: 'panitia123',
     role: 'panitia',
     nim: '13520088',
     organization: 'BEM KM & Himpunan Informatika',
@@ -39,9 +29,10 @@ export const SEED_USERS = [
     id: 'user-admin-1',
     name: 'Dr. Hendra Wijaya, M.Sc.',
     email: 'hendra@kampus.ac.id',
-    password: 'admin123',
     role: 'admin',
+    nim: null,
     organization: 'Biro Kemahasiswaan & Alumni (BIMA)',
+    faculty: null,
     avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&q=80',
     phone: '081122334455',
     status: 'active',
@@ -49,7 +40,6 @@ export const SEED_USERS = [
   },
 ];
 
-// Initial Categories
 export const SEED_CATEGORIES = [
   {
     id: 'cat-tech',
@@ -107,13 +97,13 @@ export const SEED_CATEGORIES = [
   },
 ];
 
-// Initial Seed Events
 export const SEED_EVENTS = [
   {
     id: 'evt-2026-001',
     title: 'Nusantara AI & Tech Summit 2026',
     tagline: 'Membangun Ekosistem Generative AI & Cloud Terbuka untuk Talenta Muda Indonesia',
-    description: 'Konferensi tahunan teknologi terbesar mahasiswa se-Indonesia. Hadir dengan 3 panggung paralel membahas Foundation Models, Computer Vision, Cloud Native Infrastructure, serta sesi pameran karya teknologi mahasiswa berprestasi.',
+    description:
+      'Konferensi tahunan teknologi terbesar mahasiswa se-Indonesia. Hadir dengan 3 panggung paralel membahas Foundation Models, Computer Vision, Cloud Native Infrastructure, serta sesi pameran karya teknologi mahasiswa berprestasi.',
     category: 'Teknologi & AI',
     posterUrl: 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-11-20',
@@ -123,6 +113,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-11-18',
     location: 'Auditorium Graha Widya Utama, Lt. 2',
     isOnline: false,
+    meetingLink: null,
     quota: 350,
     registeredCount: 312,
     price: 0,
@@ -132,6 +123,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Fakultas Ilmu Komputer',
     organizerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'hmif@kampus.ac.id | 081398765432',
+    adminNotes: null,
     featured: true,
     createdAt: '2026-10-15T09:00:00Z',
     rundown: [
@@ -174,7 +166,8 @@ export const SEED_EVENTS = [
     id: 'evt-2026-002',
     title: 'Gelar Seni & Pesta Musik Kampus (GSPM) 2026',
     tagline: 'Harmoni Ekspresi, Kolaborasi Mahasiswa Lintas Generasi',
-    description: 'Panggung perayaan seni budaya terbesar dengan kolaborasi orkestra mahasiswa, tarian kontemporer tradisional nusantara, dan penampilan band indie mahasiswa terfavorit.',
+    description:
+      'Panggung perayaan seni budaya terbesar dengan kolaborasi orkestra mahasiswa, tarian kontemporer tradisional nusantara, dan penampilan band indie mahasiswa terfavorit.',
     category: 'Seni & Budaya',
     posterUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-11-25',
@@ -184,6 +177,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-11-24',
     location: 'Open Air Amphitheater Kampus Barat',
     isOnline: false,
+    meetingLink: null,
     quota: 800,
     registeredCount: 680,
     price: 25000,
@@ -193,6 +187,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Biro Kemahasiswaan',
     organizerAvatar: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'artfest@kampus.ac.id',
+    adminNotes: null,
     featured: true,
     createdAt: '2026-10-18T14:00:00Z',
     rundown: [
@@ -216,7 +211,8 @@ export const SEED_EVENTS = [
     id: 'evt-2026-003',
     title: 'Campus Career & Internship Expo 2026',
     tagline: 'Jembatan Karir Profesional Mahasiswa dengan 40+ Perusahaan Multinasional',
-    description: 'Temui recruiter terkemuka dari sektor perbankan, teknologi, FMCG, BUMN, dan startup unicorn. Siapkan CV terbaik untuk walk-in interview dan portfolio review langsung!',
+    description:
+      'Temui recruiter terkemuka dari sektor perbankan, teknologi, FMCG, BUMN, dan startup unicorn. Siapkan CV terbaik untuk walk-in interview dan portfolio review langsung!',
     category: 'Karir & Networking',
     posterUrl: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-11-28',
@@ -226,6 +222,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-11-27',
     location: 'Convention Center Kampus Pusat, Hall A & B',
     isOnline: false,
+    meetingLink: null,
     quota: 1200,
     registeredCount: 890,
     price: 0,
@@ -235,6 +232,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Universitas',
     organizerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'cdc@kampus.ac.id',
+    adminNotes: null,
     featured: false,
     createdAt: '2026-10-20T10:00:00Z',
     rundown: [
@@ -257,7 +255,8 @@ export const SEED_EVENTS = [
     id: 'evt-2026-004',
     title: 'Rektor Cup 2026: Campus Basketball League',
     tagline: 'Semangat Sportivitas & Persaudaraan Antar Fakultas',
-    description: 'Kejuaraan basket tahunan paling bergengsi antar fakultas. Perebutan piala bergilir Rektor dengan pertandingan sengit fase knock-out hingga Grand Final.',
+    description:
+      'Kejuaraan basket tahunan paling bergengsi antar fakultas. Perebutan piala bergilir Rektor dengan pertandingan sengit fase knock-out hingga Grand Final.',
     category: 'Olahraga & E-Sport',
     posterUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-12-05',
@@ -267,6 +266,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-12-03',
     location: 'GOR Indoor Olahraga Kampus',
     isOnline: false,
+    meetingLink: null,
     quota: 500,
     registeredCount: 420,
     price: 15000,
@@ -276,6 +276,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Universitas',
     organizerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'olahraga@kampus.ac.id',
+    adminNotes: null,
     featured: false,
     createdAt: '2026-10-25T11:00:00Z',
     rundown: [
@@ -291,7 +292,8 @@ export const SEED_EVENTS = [
     id: 'evt-2026-005',
     title: 'UI/UX Design Sprint Masterclass: Zero to Figma Hero',
     tagline: 'Pelatihan Intensif Desain Produk Digital Standar Industri Startup',
-    description: 'Pelajari metodologi Design Sprint dari Google Ventures, arsitektur informasi, design system, auto-layout tingkat lanjut, dan interaksi micro-animation.',
+    description:
+      'Pelajari metodologi Design Sprint dari Google Ventures, arsitektur informasi, design system, auto-layout tingkat lanjut, dan interaksi micro-animation.',
     category: 'Workshop & Skill',
     posterUrl: 'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-12-12',
@@ -311,6 +313,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Fakultas Teknik',
     organizerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'gdsc@kampus.ac.id',
+    adminNotes: null,
     featured: false,
     createdAt: '2026-11-01T08:00:00Z',
     rundown: [
@@ -333,7 +336,8 @@ export const SEED_EVENTS = [
     id: 'evt-2026-006',
     title: 'Simposium Riset & Publikasi Ilmiah Scopus 2026',
     tagline: 'Akselerasi Publikasi Mahasiswa & Dosen Menuju Reputasi Internasional',
-    description: 'Pengajuan proposal kegiatan simposium akademik yang membahas strategi penulisan artikel ilmiah bereputasi, peer-review insights, dan pengelolaan data riset.',
+    description:
+      'Pengajuan proposal kegiatan simposium akademik yang membahas strategi penulisan artikel ilmiah bereputasi, peer-review insights, dan pengelolaan data riset.',
     category: 'Akademik & Riset',
     posterUrl: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=80',
     startDate: '2026-12-18',
@@ -343,6 +347,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-12-15',
     location: 'Gedung Rektorat Lt. 4, Ruang Senat',
     isOnline: false,
+    meetingLink: null,
     quota: 150,
     registeredCount: 45,
     price: 0,
@@ -352,6 +357,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Universitas',
     organizerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'lppm@kampus.ac.id',
+    adminNotes: null,
     featured: false,
     createdAt: '2026-11-10T11:00:00Z',
     rundown: [
@@ -384,6 +390,7 @@ export const SEED_EVENTS = [
     registrationDeadline: '2026-10-08',
     location: 'Pusat Pembinaan Mahasiswa Gedung C',
     isOnline: false,
+    meetingLink: null,
     quota: 120,
     registeredCount: 120,
     price: 0,
@@ -393,6 +400,7 @@ export const SEED_EVENTS = [
     organizerFaculty: 'Universitas',
     organizerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
     organizerContact: 'bem@kampus.ac.id',
+    adminNotes: null,
     featured: false,
     createdAt: '2026-09-15T09:00:00Z',
     rundown: [
@@ -405,7 +413,6 @@ export const SEED_EVENTS = [
   },
 ];
 
-// Initial Seed Registrations
 export const SEED_REGISTRATIONS = [
   {
     id: 'reg-001',
@@ -424,6 +431,7 @@ export const SEED_REGISTRATIONS = [
     userFaculty: 'Fakultas Ilmu Komputer & Desain',
     registeredAt: '2026-10-16T11:24:00Z',
     checkedIn: false,
+    checkedInAt: null,
     notes: 'Tertarik dengan breakout track Hands-on Gemini',
   },
   {
@@ -464,6 +472,7 @@ export const SEED_REGISTRATIONS = [
     registeredAt: '2026-10-17T09:40:00Z',
     checkedIn: true,
     checkedInAt: '2026-11-20T08:15:00Z',
+    notes: null,
   },
   {
     id: 'reg-004',
@@ -482,16 +491,18 @@ export const SEED_REGISTRATIONS = [
     userFaculty: 'Sistem Teknologi Informasi',
     registeredAt: '2026-10-18T10:15:00Z',
     checkedIn: false,
+    checkedInAt: null,
+    notes: null,
   },
 ];
 
-// Initial Seed Documentation
 export const SEED_DOCUMENTATIONS = [
   {
     id: 'doc-001',
     eventId: 'evt-2026-007',
     eventTitle: 'Pelatihan Kader Pemimpin Mahasiswa (PKPM) 2026',
-    summary: 'Kegiatan berlangsung sukses selama dua hari dengan 120 perwakilan organisasi mahasiswa. Peserta menyusun 12 inisiatif kolaborasi pengabdian masyarakat kampus.',
+    summary:
+      'Kegiatan berlangsung sukses selama dua hari dengan 120 perwakilan organisasi mahasiswa. Peserta menyusun 12 inisiatif kolaborasi pengabdian masyarakat kampus.',
     attendeeCount: 120,
     photos: [
       'https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=800&q=80',
@@ -514,12 +525,13 @@ export const SEED_DOCUMENTATIONS = [
       'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=800&q=80',
     ],
+    videoUrl: null,
+    presentationUrl: null,
     uploadedBy: 'Biro Kemahasiswaan',
     uploadedAt: '2026-10-25T15:00:00Z',
   },
 ];
 
-// Initial Seed Activity Reports (LPJ)
 export const SEED_REPORTS = [
   {
     id: 'lpj-2026-001',
@@ -533,9 +545,12 @@ export const SEED_REPORTS = [
     totalBudgetRealized: 14250000,
     targetParticipants: 120,
     actualAttendance: 120,
-    executiveSummary: 'PKPM 2026 telah terlaksana secara luring dengan kehadiran penuh 100%. Seluruh rangkaian materi kepemimpinan dan sidang simulasi selesai sesuai jadwal.',
-    outcomesAndAchievements: '12 proposal pengabdian berhasil disahkan. Terbentuk forum silaturahmi ketua lembaga mahasiswa lintas fakultas angkatan 2026.',
-    obstaclesAndSolutions: 'Kendala teknis sound system aula di hari pertama teratasi cepat dengan koordinasi teknisi gedung kampus.',
+    executiveSummary:
+      'PKPM 2026 telah terlaksana secara luring dengan kehadiran penuh 100%. Seluruh rangkaian materi kepemimpinan dan sidang simulasi selesai sesuai jadwal.',
+    outcomesAndAchievements:
+      '12 proposal pengabdian berhasil disahkan. Terbentuk forum silaturahmi ketua lembaga mahasiswa lintas fakultas angkatan 2026.',
+    obstaclesAndSolutions:
+      'Kendala teknis sound system aula di hari pertama teratasi cepat dengan koordinasi teknisi gedung kampus.',
     recommendations: 'Disarankan alokasi waktu simulasi sidang diperpanjang 1 jam pada periode tahun depan.',
     budgetBreakdown: [
       { item: 'Konsumsi 120 Peserta x 2 Hari', cost: 7200000 },
@@ -548,138 +563,3 @@ export const SEED_REPORTS = [
     reviewedBy: 'Dr. Hendra Wijaya, M.Sc.',
   },
 ];
-
-export function getStoredUsers() {
-  try {
-    const data = localStorage.getItem(USERS_KEY);
-    if (!data) {
-      localStorage.setItem(USERS_KEY, JSON.stringify(SEED_USERS));
-      return SEED_USERS;
-    }
-    const parsed = JSON.parse(data);
-    return parsed.map((u) => {
-      if (u.password) return u;
-      const seedMatch = SEED_USERS.find((s) => s.email === u.email);
-      return { ...u, password: seedMatch ? seedMatch.password : 'password123' };
-    });
-  } catch {
-    return SEED_USERS;
-  }
-}
-
-export function saveUsers(users) {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-}
-
-export function getCurrentUser() {
-  try {
-    const data = localStorage.getItem(CURRENT_USER_KEY);
-    if (!data) {
-      const defaultUser = SEED_USERS[0];
-      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(defaultUser));
-      return defaultUser;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_USERS[0];
-  }
-}
-
-export function setCurrentUser(user) {
-  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-}
-
-export function getStoredEvents() {
-  try {
-    const data = localStorage.getItem(EVENTS_KEY);
-    if (!data) {
-      localStorage.setItem(EVENTS_KEY, JSON.stringify(SEED_EVENTS));
-      return SEED_EVENTS;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_EVENTS;
-  }
-}
-
-export function saveEvents(events) {
-  localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
-}
-
-export function getStoredRegistrations() {
-  try {
-    const data = localStorage.getItem(REGISTRATIONS_KEY);
-    if (!data) {
-      localStorage.setItem(REGISTRATIONS_KEY, JSON.stringify(SEED_REGISTRATIONS));
-      return SEED_REGISTRATIONS;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_REGISTRATIONS;
-  }
-}
-
-export function saveRegistrations(regs) {
-  localStorage.setItem(REGISTRATIONS_KEY, JSON.stringify(regs));
-}
-
-export function getStoredDocumentation() {
-  try {
-    const data = localStorage.getItem(DOCUMENTATION_KEY);
-    if (!data) {
-      localStorage.setItem(DOCUMENTATION_KEY, JSON.stringify(SEED_DOCUMENTATIONS));
-      return SEED_DOCUMENTATIONS;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_DOCUMENTATIONS;
-  }
-}
-
-export function saveDocumentation(docs) {
-  localStorage.setItem(DOCUMENTATION_KEY, JSON.stringify(docs));
-}
-
-export function getStoredReports() {
-  try {
-    const data = localStorage.getItem(REPORTS_KEY);
-    if (!data) {
-      localStorage.setItem(REPORTS_KEY, JSON.stringify(SEED_REPORTS));
-      return SEED_REPORTS;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_REPORTS;
-  }
-}
-
-export function saveReports(reports) {
-  localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
-}
-
-export function getStoredCategories() {
-  try {
-    const data = localStorage.getItem(CATEGORIES_KEY);
-    if (!data) {
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(SEED_CATEGORIES));
-      return SEED_CATEGORIES;
-    }
-    return JSON.parse(data);
-  } catch {
-    return SEED_CATEGORIES;
-  }
-}
-
-export function saveCategories(cats) {
-  localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
-}
-
-export function resetAllStorageToDefaults() {
-  localStorage.setItem(USERS_KEY, JSON.stringify(SEED_USERS));
-  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(SEED_USERS[0]));
-  localStorage.setItem(EVENTS_KEY, JSON.stringify(SEED_EVENTS));
-  localStorage.setItem(REGISTRATIONS_KEY, JSON.stringify(SEED_REGISTRATIONS));
-  localStorage.setItem(DOCUMENTATION_KEY, JSON.stringify(SEED_DOCUMENTATIONS));
-  localStorage.setItem(REPORTS_KEY, JSON.stringify(SEED_REPORTS));
-  localStorage.setItem(CATEGORIES_KEY, JSON.stringify(SEED_CATEGORIES));
-}

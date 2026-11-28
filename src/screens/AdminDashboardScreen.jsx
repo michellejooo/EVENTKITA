@@ -34,7 +34,7 @@ export const AdminDashboardScreen = () => {
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserPassword, setNewUserPassword] = useState('password123');
+  const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState('mahasiswa');
   const [newUserNim, setNewUserNim] = useState('');
   const [newUserOrg, setNewUserOrg] = useState('');
@@ -73,18 +73,20 @@ export const AdminDashboardScreen = () => {
   const handleToggleUserStatus = (user) => {
     const updatedStatus = user.status === 'active' ? 'suspended' : 'active';
     updateUserItem({ ...user, status: updatedStatus });
-    showToast(`Status pengguna ${user.name} diubah menjadi ${updatedStatus.toUpperCase()}.`, 'info');
   };
 
   const handleCreateUser = (e) => {
     e.preventDefault();
-    if (!newUserName.trim() || !newUserEmail.trim()) return;
+    if (!newUserName.trim() || !newUserEmail.trim() || newUserPassword.length < 6) {
+      showToast('Nama, email, dan password minimal 6 karakter wajib diisi.', 'error');
+      return;
+    }
 
     const newUser = {
       id: `user-${Date.now()}`,
       name: newUserName,
       email: newUserEmail,
-      password: newUserPassword || 'password123',
+      password: newUserPassword,
       role: newUserRole,
       nim: newUserRole === 'mahasiswa' ? newUserNim : undefined,
       organization: newUserRole === 'panitia' ? newUserOrg : undefined,
@@ -97,6 +99,7 @@ export const AdminDashboardScreen = () => {
     setIsAddUserModalOpen(false);
     setNewUserName('');
     setNewUserEmail('');
+    setNewUserPassword('');
   };
 
   const handleCreateCategory = (e) => {
@@ -615,10 +618,11 @@ export const AdminDashboardScreen = () => {
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Password Akun</label>
                 <input
-                  type="text"
+                  type="password"
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
-                  placeholder="password123"
+                  placeholder="Minimal 6 karakter"
+                  minLength={6}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   required
                 />

@@ -87,13 +87,16 @@ export const EventDetailScreen = () => {
       setTicketModalOpen(true);
       return;
     }
-    if (currentUser) {
-      setName(currentUser.name || '');
-      setNim(currentUser.nim || '');
-      setEmail(currentUser.email || '');
-      setPhone(currentUser.phone || '');
-      setFaculty(currentUser.faculty || 'Fakultas Ilmu Komputer');
+    if (!currentUser) {
+      showToast('Silakan masuk terlebih dahulu untuk mendaftar event.', 'info');
+      navigateTo('login');
+      return;
     }
+    setName(currentUser.name || '');
+    setNim(currentUser.nim || '');
+    setEmail(currentUser.email || '');
+    setPhone(currentUser.phone || '');
+    setFaculty(currentUser.faculty || 'Fakultas Ilmu Komputer');
     setIsRegisterModalOpen(true);
   };
 
@@ -107,39 +110,36 @@ export const EventDetailScreen = () => {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmitRegistration = (e) => {
+  const handleSubmitRegistration = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const res = registerForEvent(event.id, {
-        name,
-        nim,
-        email,
-        phone,
-        faculty,
-        notes,
-      });
+    const res = await registerForEvent(event.id, {
+      name,
+      nim,
+      email,
+      phone,
+      faculty,
+      notes,
+    });
+    setIsSubmitting(false);
 
-      setIsSubmitting(false);
+    if (res.success && res.registration) {
+      setIsRegisterModalOpen(false);
+      try {
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 },
+        });
+      } catch {}
 
-      if (res.success && res.registration) {
-        setIsRegisterModalOpen(false);
-        try {
-          confetti({
-            particleCount: 100,
-            spread: 70,
-            origin: { y: 0.6 },
-          });
-        } catch {}
-
-        setActiveTicket(res.registration);
-        setTicketModalOpen(true);
-      } else {
-        showToast(res.message, 'error');
-      }
-    }, 400);
+      setActiveTicket(res.registration);
+      setTicketModalOpen(true);
+    } else {
+      showToast(res.message, 'error');
+    }
   };
 
   return (
