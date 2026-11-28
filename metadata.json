@@ -1,0 +1,6 @@
+{
+  "name": "EVENT.KITA - Campus Event Discovery & Management",
+  "description": "Discover. Join. Experience. The comprehensive campus event platform for students, organizers, and administrators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

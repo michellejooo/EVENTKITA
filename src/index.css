@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-primary-50: #f5f0ff;
+  --color-primary-100: #ede4ff;
+  --color-primary-200: #d8c8ff;
+  --color-primary-300: #bfa3ff;
+  --color-primary-400: #9974fa;
+  --color-primary-500: #7048e8;
+  --color-primary-600: #5728cf;
+  --color-primary-700: #4930a8;
+  --color-primary-800: #382487;
+  --color-primary-900: #2a1b66;
+
+  --color-canvas: #f8f9ff;
+  --color-lavender: #f1edff;
+  --color-royal: #4169e1;
+  --color-indigo-deep: #4930a8;
+}
+
+:root {
+  font-family: 'Inter', sans-serif;
+  color: #0b1c30;
+  background-color: #f8f9ff;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f3f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Scanner corner pulse */
+@keyframes scannerGuidePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(0.99); }
+}
+
+.scanner-box {
+  animation: scannerGuidePulse 2.5s infinite ease-in-out;
+}
