@@ -34,6 +34,18 @@ export function verifyEnvAdminPasscode(inputPassword) {
   return crypto.timingSafeEqual(expectedDigest, actualDigest);
 }
 
+export function hasEnvPanitiaPasscode() {
+  return Boolean(process.env.PANITIA_PASSCODE && process.env.PANITIA_PASSCODE.trim().length > 0);
+}
+
+export function verifyEnvPanitiaPasscode(inputPassword) {
+  const configured = process.env.PANITIA_PASSCODE;
+  if (!configured || !configured.trim()) return false;
+  const expectedDigest = crypto.createHash('sha256').update(configured).digest();
+  const actualDigest = crypto.createHash('sha256').update(String(inputPassword || '')).digest();
+  return crypto.timingSafeEqual(expectedDigest, actualDigest);
+}
+
 export function signToken(user) {
   const payload = {
     sub: user.id,
@@ -81,6 +93,7 @@ export function sanitizeUser(row) {
   if (!row) return null;
   return {
     id: row.id,
+    username: row.username || undefined,
     name: row.name,
     email: row.email,
     role: row.role,

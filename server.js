@@ -12,14 +12,19 @@ import {
   mapDocumentationRow,
   mapReportRow,
   mapCategoryRow,
+  mapVenueRow,
+  mapProposalRow,
   getUserById,
   getUserByEmail,
+  getUserByIdentifier,
 } from './server/db.js';
 import {
   hashPassword,
   verifyPassword,
   hasEnvAdminPasscode,
   verifyEnvAdminPasscode,
+  hasEnvPanitiaPasscode,
+  verifyEnvPanitiaPasscode,
   signToken,
   sanitizeUser,
   isValidHttpUrl,
@@ -51,31 +56,43 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/auth/status', (_req, res) => {
-  const envPasscodeSet = hasEnvAdminPasscode();
+  const envAdminPasscodeSet = hasEnvAdminPasscode();
+  const envPanitiaPasscodeSet = hasEnvPanitiaPasscode();
   const adminWithHash = db
     .prepare("SELECT id FROM users WHERE role = 'admin' AND password_hash IS NOT NULL LIMIT 1")
+    .get();
+  const panitiaWithHash = db
+    .prepare("SELECT id FROM users WHERE id = 'user-panitia-1' AND password_hash IS NOT NULL LIMIT 1")
     .get();
 
   const seededRows = db
     .prepare(
-      "SELECT id, name, email, role, nim, organization, faculty, password_hash FROM users WHERE id IN ('user-mhs-1', 'user-panitia-1', 'user-admin-1')"
+      "SELECT id, username, name, email, role, nim, organization, faculty, password_hash FROM users WHERE id IN ('user-mhs-1', 'user-panitia-1', 'user-admin-1')"
     )
     .all();
 
   const seededProfiles = seededRows.map((u) => ({
     id: u.id,
+    username: u.username || undefined,
     name: u.name,
     email: u.email,
     role: u.role,
     nim: u.nim || undefined,
     organization: u.organization || undefined,
     faculty: u.faculty || undefined,
-    claimed: u.role === 'admin' ? envPasscodeSet || Boolean(u.password_hash) : Boolean(u.password_hash),
+    claimed:
+      u.role === 'admin'
+        ? envAdminPasscodeSet || Boolean(u.password_hash)
+        : u.id === 'user-panitia-1'
+        ? envPanitiaPasscodeSet || Boolean(u.password_hash)
+        : Boolean(u.password_hash),
   }));
 
   res.json({
-    hasEnvAdminPasscode: envPasscodeSet,
-    adminClaimed: envPasscodeSet || Boolean(adminWithHash),
+    hasEnvAdminPasscode: envAdminPasscodeSet,
+    adminClaimed: envAdminPasscodeSet || Boolean(adminWithHash),
+    hasEnvPanitiaPasscode: envPanitiaPasscodeSet,
+    panitiaClaimed: envPanitiaPasscodeSet || Boolean(panitiaWithHash),
     seededProfiles,
   });
 });
@@ -85,27 +102,39 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Auth Routes: Login, Register (Mahasiswa/Panitia), Claim Admin
+// Auth Routes: Login (Username or Email), Register, Claim Panitia / Admin
 // ---------------------------------------------------------------------------
 app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body || {};
-  if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
-    return res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
+  const { email, identifier, password } = req.body || {};
+  const loginId =
+    typeof identifier === 'string' && identifier.trim()
+      ? identifier.trim()
+      : typeof email === 'string' && email.trim()
+      ? email.trim()
+      : '';
+
+  if (!loginId || !password || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Username/email dan kata sandi wajib diisi.' });
   }
 
-  const userRow = getUserByEmail(email.trim());
+  const userRow = getUserByIdentifier(loginId);
   if (!userRow) {
-    return res.status(401).json({ error: 'Email atau kata sandi tidak valid.' });
+    return res.status(401).json({ error: 'Username/email atau kata sandi tidak valid.' });
   }
 
   if (userRow.status === 'suspended') {
     return res.status(403).json({ error: 'Akun ini sedang ditangguhkan oleh Administrator.' });
   }
 
-  // For Admin: if process.env.ADMIN_PASSCODE is configured, it overrides any fallback hash.
+  // Admin: process.env.ADMIN_PASSCODE overrides fallback hash when set
   if (userRow.role === 'admin' && hasEnvAdminPasscode()) {
     if (!verifyEnvAdminPasscode(password)) {
       return res.status(401).json({ error: 'Kata sandi Admin tidak sesuai.' });
+    }
+  } else if (userRow.id === 'user-panitia-1' && hasEnvPanitiaPasscode()) {
+    // Primary Panitia (panitiaevent): process.env.PANITIA_PASSCODE overrides fallback hash when set
+    if (!verifyEnvPanitiaPasscode(password)) {
+      return res.status(401).json({ error: 'Kata sandi Panitia tidak sesuai.' });
     }
   } else {
     if (!userRow.password_hash) {
@@ -113,9 +142,13 @@ app.post('/api/auth/login', (req, res) => {
         error:
           userRow.role === 'admin'
             ? 'Akun Admin belum diaktifkan. Silakan atur kata sandi Admin terlebih dahulu.'
+            : userRow.role === 'panitia'
+            ? 'Akun Panitia belum diaktifkan. Silakan tetapkan kata sandi akun Panitia terlebih dahulu.'
             : 'Akun ini belum diaktifkan. Silakan atur kata sandi melalui menu Aktivasi / Daftar.',
         needsActivation: true,
         role: userRow.role,
+        username: userRow.username || undefined,
+        email: userRow.email,
       });
     }
     if (!verifyPassword(password, userRow.password_hash)) {
@@ -129,7 +162,7 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/register', (req, res) => {
-  const { name, email, password, role, nim, organization, faculty, phone, avatar } = req.body || {};
+  const { name, username, email, password, role, nim, organization, faculty, phone, avatar } = req.body || {};
 
   if (!email || typeof email !== 'string' || !email.includes('@')) {
     return res.status(400).json({ error: 'Format email kampus tidak valid.' });
@@ -139,12 +172,17 @@ app.post('/api/auth/register', (req, res) => {
   }
 
   const cleanEmail = email.trim().toLowerCase();
+  const cleanUsername =
+    typeof username === 'string' && username.trim()
+      ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
+      : null;
+
   const targetRole = role === 'panitia' ? 'panitia' : role === 'mahasiswa' ? 'mahasiswa' : null;
   if (!targetRole) {
     return res.status(403).json({ error: 'Registrasi publik hanya tersedia untuk peran Mahasiswa atau Panitia.' });
   }
 
-  const existing = getUserByEmail(cleanEmail);
+  const existing = getUserByEmail(cleanEmail) || (cleanUsername ? getUserByIdentifier(cleanUsername) : null);
   if (existing) {
     // Allow one-time activation of an unclaimed seeded non-admin profile
     if (existing.role !== 'admin' && !existing.password_hash) {
@@ -167,7 +205,7 @@ app.post('/api/auth/register', (req, res) => {
         );
 
       if (result.changes === 0) {
-        return res.status(409).json({ error: 'Akun dengan email ini sudah terdaftar.' });
+        return res.status(409).json({ error: 'Akun dengan email/username ini sudah terdaftar.' });
       }
 
       const updatedRow = getUserById(existing.id);
@@ -175,7 +213,7 @@ app.post('/api/auth/register', (req, res) => {
       return res.status(201).json({ token: signToken(safeUser), user: safeUser });
     }
 
-    return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk menggunakan kata sandi Anda.' });
+    return res.status(409).json({ error: 'Email atau username sudah terdaftar. Silakan masuk menggunakan kata sandi Anda.' });
   }
 
   if (!name || typeof name !== 'string' || !name.trim()) {
@@ -193,6 +231,7 @@ app.post('/api/auth/register', (req, res) => {
 
   const newUser = {
     id: `user-${Date.now()}`,
+    username: cleanUsername || cleanEmail.split('@')[0],
     name: name.trim(),
     email: cleanEmail,
     passwordHash: hashPassword(password),
@@ -211,10 +250,11 @@ app.post('/api/auth/register', (req, res) => {
   };
 
   db.prepare(
-    `INSERT INTO users (id, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO users (id, username, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     newUser.id,
+    newUser.username,
     newUser.name,
     newUser.email,
     newUser.passwordHash,
@@ -302,12 +342,88 @@ app.post('/api/auth/claim-admin', (req, res) => {
   }
 });
 
+app.post('/api/auth/claim-panitia', (req, res) => {
+  if (hasEnvPanitiaPasscode()) {
+    return res.status(409).json({
+      error: 'Passcode Panitia sudah dikonfigurasi melalui environment server.',
+    });
+  }
+
+  const { username, password, name, organization } = req.body || {};
+  if (!password || typeof password !== 'string' || password.length < 6) {
+    return res.status(400).json({ error: 'Kata sandi Panitia minimal 6 karakter.' });
+  }
+
+  const passwordHash = hashPassword(password);
+  const cleanUsername =
+    typeof username === 'string' && username.trim()
+      ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
+      : 'panitiaevent';
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existingClaimed = db
+      .prepare("SELECT id FROM users WHERE id = 'user-panitia-1' AND password_hash IS NOT NULL LIMIT 1")
+      .get();
+
+    if (existingClaimed) {
+      db.exec('ROLLBACK');
+      return res.status(409).json({
+        error: 'Akun Panitia utama sudah diaktifkan sebelumnya. Silakan masuk menggunakan username dan kata sandi Anda.',
+      });
+    }
+
+    const defaultPanitia = db.prepare("SELECT * FROM users WHERE id = 'user-panitia-1' LIMIT 1").get();
+    let panitiaId;
+
+    if (defaultPanitia) {
+      panitiaId = defaultPanitia.id;
+      db.prepare(
+        `UPDATE users
+         SET password_hash = ?,
+             username = COALESCE(NULLIF(?, ''), username),
+             name = COALESCE(NULLIF(?, ''), name),
+             organization = COALESCE(NULLIF(?, ''), organization)
+         WHERE id = ? AND password_hash IS NULL`
+      ).run(
+        passwordHash,
+        cleanUsername,
+        typeof name === 'string' ? name.trim() : '',
+        typeof organization === 'string' ? organization.trim() : '',
+        panitiaId
+      );
+    } else {
+      panitiaId = 'user-panitia-1';
+      db.prepare(
+        `INSERT INTO users (id, username, name, email, password_hash, role, organization, faculty, avatar, status, created_at)
+         VALUES (?, ?, ?, 'siti@panitia.ac.id', ?, 'panitia', ?, 'Fakultas Ilmu Komputer', ?, 'active', ?)`
+      ).run(
+        panitiaId,
+        cleanUsername,
+        typeof name === 'string' && name.trim() ? name.trim() : 'Siti Rahma Putri',
+        passwordHash,
+        typeof organization === 'string' && organization.trim() ? organization.trim() : 'Himpunan Mahasiswa Informatika (HMIF)',
+        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
+        new Date().toISOString()
+      );
+    }
+
+    db.exec('COMMIT');
+    const safeUser = sanitizeUser(getUserById(panitiaId));
+    return res.status(201).json({ token: signToken(safeUser), user: safeUser });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: 'Gagal mengaktifkan akun Panitia.' });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Bootstrap Data Route (Role-Aware Scoped Response)
 // ---------------------------------------------------------------------------
 app.get('/api/bootstrap', optionalAuth, (req, res) => {
   const user = req.user;
   const categories = db.prepare('SELECT * FROM categories ORDER BY rowid ASC').all().map(mapCategoryRow);
+  const venues = db.prepare('SELECT * FROM venues WHERE active = 1 ORDER BY capacity DESC').all().map(mapVenueRow);
   const documentations = db
     .prepare('SELECT * FROM documentations ORDER BY uploaded_at DESC')
     .all()
@@ -363,6 +479,19 @@ app.get('/api/bootstrap', optionalAuth, (req, res) => {
       .map(mapReportRow);
   }
 
+  let proposals = [];
+  if (user?.role === 'admin') {
+    proposals = db
+      .prepare('SELECT * FROM proposals ORDER BY created_at DESC')
+      .all()
+      .map(mapProposalRow);
+  } else if (user?.role === 'panitia') {
+    proposals = db
+      .prepare('SELECT * FROM proposals WHERE organizer_id = ? ORDER BY created_at DESC')
+      .all(user.id)
+      .map(mapProposalRow);
+  }
+
   let users = [];
   if (user?.role === 'admin') {
     users = db.prepare('SELECT * FROM users ORDER BY created_at DESC').all().map(sanitizeUser);
@@ -371,12 +500,428 @@ app.get('/api/bootstrap', optionalAuth, (req, res) => {
   res.json({
     user: user || null,
     categories,
+    venues,
     events,
     registrations,
     documentations,
     reports,
+    proposals,
     users,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Venues, Venue Bookings & Event Proposals Routes
+// ---------------------------------------------------------------------------
+app.get('/api/venues', optionalAuth, (_req, res) => {
+  const venues = db.prepare('SELECT * FROM venues WHERE active = 1 ORDER BY capacity DESC').all().map(mapVenueRow);
+  const bookings = db
+    .prepare(
+      `SELECT id, venue_id, venue_name, event_date, start_time, end_time, booking_status, event_title
+       FROM proposals
+       WHERE booking_status != 'rejected' AND status NOT IN ('draft', 'rejected')
+       ORDER BY event_date ASC, start_time ASC`
+    )
+    .all()
+    .map((b) => ({
+      id: b.id,
+      venueId: b.venue_id,
+      venueName: b.venue_name,
+      eventDate: b.event_date,
+      startTime: b.start_time,
+      endTime: b.end_time,
+      bookingStatus: b.booking_status,
+      eventTitle: b.event_title,
+    }));
+  res.json({ venues, bookings });
+});
+
+app.get('/api/proposals', requireAuth, requireRole('panitia', 'admin'), (req, res) => {
+  const rows =
+    req.user.role === 'admin'
+      ? db.prepare('SELECT * FROM proposals ORDER BY created_at DESC').all()
+      : db.prepare('SELECT * FROM proposals WHERE organizer_id = ? ORDER BY created_at DESC').all(req.user.id);
+  res.json({ proposals: rows.map(mapProposalRow) });
+});
+
+function findVenueScheduleConflict(venueId, eventDate, startTime, endTime, excludeProposalId = null) {
+  const rows = db
+    .prepare(
+      `SELECT id, event_title, start_time, end_time, booking_status
+       FROM proposals
+       WHERE venue_id = ?
+         AND event_date = ?
+         AND booking_status != 'rejected'
+         AND status NOT IN ('draft', 'rejected')`
+    )
+    .all(venueId, eventDate);
+
+  return rows.find((row) => {
+    if (excludeProposalId && row.id === excludeProposalId) return false;
+    return startTime < row.end_time && endTime > row.start_time;
+  });
+}
+
+app.post('/api/proposals', requireAuth, requireRole('panitia', 'admin'), (req, res) => {
+  const payload = req.body || {};
+  if (!payload.eventTitle?.trim() || !payload.proposalSummary?.trim() || !payload.description?.trim()) {
+    return res.status(400).json({ error: 'Judul event, deskripsi kegiatan, dan ringkasan proposal wajib diisi.' });
+  }
+  if (!payload.eventDate || !payload.startTime || !payload.endTime || !payload.venueId) {
+    return res.status(400).json({ error: 'Gedung/ruangan, tanggal, jam mulai, dan jam selesai wajib diisi.' });
+  }
+  if (payload.startTime >= payload.endTime) {
+    return res.status(400).json({ error: 'Jam selesai harus lebih lambat dari jam mulai.' });
+  }
+  if (payload.proposalDocUrl && !isValidHttpUrl(payload.proposalDocUrl)) {
+    return res.status(400).json({ error: 'Tautan dokumen proposal harus menggunakan URL http/https yang valid.' });
+  }
+  if (payload.posterUrl && !isValidHttpUrl(payload.posterUrl)) {
+    return res.status(400).json({ error: 'URL poster harus menggunakan http/https yang valid.' });
+  }
+
+  const venueRow = db.prepare('SELECT * FROM venues WHERE id = ? AND active = 1').get(payload.venueId);
+  if (!venueRow) {
+    return res.status(404).json({ error: 'Gedung atau ruangan yang dipilih tidak ditemukan.' });
+  }
+
+  const estimatedParticipants = Math.max(1, Number(payload.estimatedParticipants) || 50);
+  if (estimatedParticipants > venueRow.capacity) {
+    return res.status(400).json({
+      error: `Estimasi peserta (${estimatedParticipants}) melebihi kapasitas ${venueRow.name} (${venueRow.capacity} orang).`,
+    });
+  }
+
+  const status = payload.status === 'draft' ? 'draft' : 'submitted';
+  if (status === 'submitted') {
+    const conflict = findVenueScheduleConflict(
+      venueRow.id,
+      payload.eventDate,
+      payload.startTime,
+      payload.endTime
+    );
+    if (conflict) {
+      return res.status(409).json({
+        error: `Jadwal bentrok di ${venueRow.name} pada ${payload.eventDate} (${conflict.start_time}–${conflict.end_time}) dengan "${conflict.event_title}".`,
+      });
+    }
+  }
+
+  const logistics = Array.isArray(payload.logistics)
+    ? payload.logistics
+        .filter((item) => item && String(item.itemName || '').trim())
+        .map((item) => ({
+          itemName: String(item.itemName).trim(),
+          qty: Math.max(1, Number(item.qty) || 1),
+          unit: String(item.unit || 'Unit').trim(),
+          notes: item.notes ? String(item.notes).trim() : '',
+        }))
+    : [];
+
+  const now = new Date().toISOString();
+  const proposalId = `prop-${Date.now()}`;
+  let linkedEventId = payload.eventId ? String(payload.eventId) : null;
+  let createdEvent = null;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (linkedEventId) {
+      const existingEvent = db.prepare('SELECT * FROM events WHERE id = ?').get(linkedEventId);
+      if (!existingEvent) {
+        linkedEventId = null;
+      } else if (req.user.role !== 'admin' && existingEvent.organizer_id !== req.user.id) {
+        db.exec('ROLLBACK');
+        return res.status(403).json({ error: 'Anda tidak memiliki izin menautkan proposal ke event ini.' });
+      }
+    }
+
+    if (!linkedEventId && payload.createEvent !== false) {
+      linkedEventId = `evt-${Date.now()}`;
+      const posterUrl =
+        payload.posterUrl ||
+        'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=1200&q=80';
+      const eventStatus = status === 'draft' ? 'draft' : 'pending';
+      db.prepare(
+        `INSERT INTO events (
+          id, title, tagline, description, category, poster_url, start_date, end_date,
+          start_time, end_time, registration_deadline, location, is_online, meeting_link,
+          quota, registered_count, price, status, organizer_id, organizer_name,
+          organizer_faculty, organizer_avatar, organizer_contact, admin_notes, featured,
+          rundown_json, speakers_json, benefits_json, requirements_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, ?)`
+      ).run(
+        linkedEventId,
+        payload.eventTitle.trim(),
+        payload.tagline ? String(payload.tagline).trim() : 'Diajukan melalui Proposal & Sarpras Terpadu',
+        payload.description.trim(),
+        payload.category || 'Teknologi & AI',
+        posterUrl,
+        payload.eventDate,
+        payload.eventDate,
+        payload.startTime,
+        payload.endTime,
+        payload.registrationDeadline || payload.eventDate,
+        venueRow.name,
+        estimatedParticipants,
+        Math.max(0, Number(payload.price) || 0),
+        eventStatus,
+        req.user.id,
+        req.user.organization || req.user.name,
+        req.user.faculty || 'Fakultas',
+        req.user.avatar || '',
+        req.user.email,
+        JSON.stringify([{ time: `${payload.startTime} - ${payload.endTime}`, activity: 'Sesi Utama Kegiatan' }]),
+        JSON.stringify([]),
+        JSON.stringify(['E-Sertifikat Resmi Ber-SKPI']),
+        JSON.stringify(['Mahasiswa aktif dengan KTM']),
+        now
+      );
+      createdEvent = mapEventRow(db.prepare('SELECT * FROM events WHERE id = ?').get(linkedEventId));
+    }
+
+    db.prepare(
+      `INSERT INTO proposals (
+        id, event_id, organizer_id, organizer_name, organizer_contact, event_title,
+        category, description, proposal_summary, proposal_doc_url, event_date,
+        start_time, end_time, estimated_participants, estimated_budget, venue_id,
+        venue_name, booking_status, logistics_json, logistics_notes, status,
+        admin_notes, reviewed_by, reviewed_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, NULL, NULL, NULL, ?, ?)`
+    ).run(
+      proposalId,
+      linkedEventId,
+      req.user.id,
+      req.user.organization || req.user.name,
+      req.user.email,
+      payload.eventTitle.trim(),
+      payload.category || 'Teknologi & AI',
+      payload.description.trim(),
+      payload.proposalSummary.trim(),
+      payload.proposalDocUrl ? String(payload.proposalDocUrl).trim() : null,
+      payload.eventDate,
+      payload.startTime,
+      payload.endTime,
+      estimatedParticipants,
+      Math.max(0, Number(payload.estimatedBudget) || 0),
+      venueRow.id,
+      venueRow.name,
+      JSON.stringify(logistics),
+      payload.logisticsNotes ? String(payload.logisticsNotes).trim() : null,
+      status,
+      now,
+      now
+    );
+
+    db.exec('COMMIT');
+    const saved = mapProposalRow(db.prepare('SELECT * FROM proposals WHERE id = ?').get(proposalId));
+    return res.status(201).json({ proposal: saved, event: createdEvent });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: 'Gagal menyimpan proposal & pemesanan gedung.' });
+  }
+});
+
+app.put('/api/proposals/:id', requireAuth, requireRole('panitia', 'admin'), (req, res) => {
+  const existing = db.prepare('SELECT * FROM proposals WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Proposal tidak ditemukan.' });
+  }
+  if (req.user.role !== 'admin' && existing.organizer_id !== req.user.id) {
+    return res.status(403).json({ error: 'Anda hanya dapat menyunting proposal milik Anda sendiri.' });
+  }
+
+  const payload = req.body || {};
+  if (!payload.eventTitle?.trim() || !payload.proposalSummary?.trim() || !payload.description?.trim()) {
+    return res.status(400).json({ error: 'Judul event, deskripsi kegiatan, dan ringkasan proposal wajib diisi.' });
+  }
+  if (!payload.eventDate || !payload.startTime || !payload.endTime || !payload.venueId) {
+    return res.status(400).json({ error: 'Gedung/ruangan, tanggal, jam mulai, dan jam selesai wajib diisi.' });
+  }
+  if (payload.startTime >= payload.endTime) {
+    return res.status(400).json({ error: 'Jam selesai harus lebih lambat dari jam mulai.' });
+  }
+  if (payload.proposalDocUrl && !isValidHttpUrl(payload.proposalDocUrl)) {
+    return res.status(400).json({ error: 'Tautan dokumen proposal harus menggunakan URL http/https yang valid.' });
+  }
+
+  const venueRow = db.prepare('SELECT * FROM venues WHERE id = ? AND active = 1').get(payload.venueId);
+  if (!venueRow) {
+    return res.status(404).json({ error: 'Gedung atau ruangan yang dipilih tidak ditemukan.' });
+  }
+
+  const estimatedParticipants = Math.max(1, Number(payload.estimatedParticipants) || 50);
+  if (estimatedParticipants > venueRow.capacity) {
+    return res.status(400).json({
+      error: `Estimasi peserta (${estimatedParticipants}) melebihi kapasitas ${venueRow.name} (${venueRow.capacity} orang).`,
+    });
+  }
+
+  const nextStatus = payload.status === 'draft' ? 'draft' : 'submitted';
+  if (nextStatus === 'submitted') {
+    const conflict = findVenueScheduleConflict(
+      venueRow.id,
+      payload.eventDate,
+      payload.startTime,
+      payload.endTime,
+      existing.id
+    );
+    if (conflict) {
+      return res.status(409).json({
+        error: `Jadwal bentrok di ${venueRow.name} pada ${payload.eventDate} (${conflict.start_time}–${conflict.end_time}) dengan "${conflict.event_title}".`,
+      });
+    }
+  }
+
+  const logistics = Array.isArray(payload.logistics)
+    ? payload.logistics
+        .filter((item) => item && String(item.itemName || '').trim())
+        .map((item) => ({
+          itemName: String(item.itemName).trim(),
+          qty: Math.max(1, Number(item.qty) || 1),
+          unit: String(item.unit || 'Unit').trim(),
+          notes: item.notes ? String(item.notes).trim() : '',
+        }))
+    : [];
+
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE proposals SET
+      event_title = ?, category = ?, description = ?, proposal_summary = ?,
+      proposal_doc_url = ?, event_date = ?, start_time = ?, end_time = ?,
+      estimated_participants = ?, estimated_budget = ?, venue_id = ?, venue_name = ?,
+      booking_status = CASE WHEN status = 'approved' THEN booking_status ELSE 'pending' END,
+      logistics_json = ?, logistics_notes = ?, status = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    payload.eventTitle.trim(),
+    payload.category || existing.category,
+    payload.description.trim(),
+    payload.proposalSummary.trim(),
+    payload.proposalDocUrl ? String(payload.proposalDocUrl).trim() : null,
+    payload.eventDate,
+    payload.startTime,
+    payload.endTime,
+    estimatedParticipants,
+    Math.max(0, Number(payload.estimatedBudget) || 0),
+    venueRow.id,
+    venueRow.name,
+    JSON.stringify(logistics),
+    payload.logisticsNotes ? String(payload.logisticsNotes).trim() : null,
+    nextStatus,
+    now,
+    existing.id
+  );
+
+  if (existing.event_id) {
+    db.prepare(
+      `UPDATE events SET
+        title = ?, category = ?, description = ?, start_date = ?, end_date = ?,
+        start_time = ?, end_time = ?, location = ?, quota = ?
+       WHERE id = ? AND status IN ('draft', 'pending', 'rejected')`
+    ).run(
+      payload.eventTitle.trim(),
+      payload.category || existing.category,
+      payload.description.trim(),
+      payload.eventDate,
+      payload.eventDate,
+      payload.startTime,
+      payload.endTime,
+      venueRow.name,
+      estimatedParticipants,
+      existing.event_id
+    );
+  }
+
+  const updated = mapProposalRow(db.prepare('SELECT * FROM proposals WHERE id = ?').get(existing.id));
+  const updatedEvent = existing.event_id
+    ? mapEventRow(db.prepare('SELECT * FROM events WHERE id = ?').get(existing.event_id))
+    : null;
+  return res.json({ proposal: updated, event: updatedEvent });
+});
+
+app.patch('/api/proposals/:id/review', requireAuth, requireRole('admin'), (req, res) => {
+  const { status, adminNotes } = req.body || {};
+  const validStatuses = ['approved', 'revision_requested', 'rejected'];
+  if (!validStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Status review proposal tidak valid.' });
+  }
+
+  const existing = db.prepare('SELECT * FROM proposals WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Proposal tidak ditemukan.' });
+  }
+
+  if (status === 'approved') {
+    const approvedConflict = db
+      .prepare(
+        `SELECT id, event_title, start_time, end_time
+         FROM proposals
+         WHERE venue_id = ? AND event_date = ? AND booking_status = 'approved' AND id != ?`
+      )
+      .all(existing.venue_id, existing.event_date, existing.id)
+      .find((row) => existing.start_time < row.end_time && existing.end_time > row.start_time);
+
+    if (approvedConflict) {
+      return res.status(409).json({
+        error: `Gedung ${existing.venue_name} sudah dibooking untuk "${approvedConflict.event_title}" pada jam tersebut.`,
+      });
+    }
+  }
+
+  const nextBookingStatus =
+    status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending';
+  const now = new Date().toISOString();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(
+      `UPDATE proposals
+       SET status = ?, booking_status = ?, admin_notes = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(
+      status,
+      nextBookingStatus,
+      adminNotes !== undefined ? String(adminNotes) : existing.admin_notes,
+      req.user.name,
+      now,
+      now,
+      existing.id
+    );
+
+    let updatedEvent = null;
+    if (existing.event_id) {
+      const evRow = db.prepare('SELECT * FROM events WHERE id = ?').get(existing.event_id);
+      if (evRow && evRow.status !== 'completed') {
+        const nextEvStatus =
+          status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending';
+        db.prepare('UPDATE events SET status = ?, admin_notes = ? WHERE id = ?').run(
+          nextEvStatus,
+          adminNotes !== undefined ? String(adminNotes) : evRow.admin_notes,
+          evRow.id
+        );
+        updatedEvent = mapEventRow(db.prepare('SELECT * FROM events WHERE id = ?').get(evRow.id));
+      }
+    }
+
+    db.exec('COMMIT');
+    const updatedProposal = mapProposalRow(db.prepare('SELECT * FROM proposals WHERE id = ?').get(existing.id));
+    return res.json({ proposal: updatedProposal, event: updatedEvent });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: 'Gagal memperbarui status review proposal.' });
+  }
+});
+
+app.delete('/api/proposals/:id', requireAuth, requireRole('panitia', 'admin'), (req, res) => {
+  const existing = db.prepare('SELECT * FROM proposals WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Proposal tidak ditemukan.' });
+  }
+  if (req.user.role !== 'admin' && existing.organizer_id !== req.user.id) {
+    return res.status(403).json({ error: 'Anda tidak memiliki izin menghapus proposal ini.' });
+  }
+  db.prepare('DELETE FROM proposals WHERE id = ?').run(existing.id);
+  return res.json({ deletedId: existing.id });
 });
 
 // ---------------------------------------------------------------------------

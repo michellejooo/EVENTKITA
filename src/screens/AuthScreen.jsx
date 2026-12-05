@@ -11,8 +11,9 @@ import {
   Phone,
   BookOpen,
   ArrowRight,
-  KeyRound,
   CheckCircle2,
+  AtSign,
+  Building2,
 } from 'lucide-react';
 
 export const AuthScreen = () => {
@@ -20,6 +21,7 @@ export const AuthScreen = () => {
     login,
     registerAccount,
     claimAdminAccount,
+    claimPanitiaAccount,
     navigateTo,
     authStatus,
     preferredAuthRole,
@@ -28,13 +30,15 @@ export const AuthScreen = () => {
   const [isRegister, setIsRegister] = useState(false);
   const [selectedRole, setSelectedRole] = useState(preferredAuthRole || 'mahasiswa');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bypassPanitiaClaim, setBypassPanitiaClaim] = useState(false);
 
-  // Login form state
-  const [loginEmail, setLoginEmail] = useState('');
+  // Login form state (supports username OR email)
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
   // Register / Activate form state
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nim, setNim] = useState('');
@@ -42,27 +46,46 @@ export const AuthScreen = () => {
   const [organization, setOrganization] = useState('');
   const [phone, setPhone] = useState('');
 
-  // First-run Admin Claim form state
+  // First-run Admin Claim form state (adminevent)
   const [adminName, setAdminName] = useState('Dr. Hendra Wijaya, M.Sc.');
   const [adminEmail, setAdminEmail] = useState('hendra@kampus.ac.id');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminConfirm, setAdminConfirm] = useState('');
+
+  // First-run Panitia Claim form state (panitiaevent)
+  const [panitiaUsername, setPanitiaUsername] = useState('panitiaevent');
+  const [panitiaName, setPanitiaName] = useState('Siti Rahma Putri');
+  const [panitiaOrg, setPanitiaOrg] = useState('Himpunan Mahasiswa Informatika (HMIF)');
+  const [panitiaPassword, setPanitiaPassword] = useState('');
+  const [panitiaConfirm, setPanitiaConfirm] = useState('');
 
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
     if (preferredAuthRole) {
       setSelectedRole(preferredAuthRole);
+      setBypassPanitiaClaim(false);
     }
   }, [preferredAuthRole]);
 
   const showAdminFirstRunClaim =
     selectedRole === 'admin' && !authStatus.adminClaimed && !authStatus.hasEnvAdminPasscode;
 
+  const showPanitiaFirstRunClaim =
+    selectedRole === 'panitia' &&
+    !isRegister &&
+    !bypassPanitiaClaim &&
+    !authStatus.panitiaClaimed &&
+    !authStatus.hasEnvPanitiaPasscode;
+
   const validateRegister = () => {
     const newErrors = {};
     const matchedSeed = authStatus.seededProfiles?.find(
-      (p) => p.email.toLowerCase() === email.trim().toLowerCase() && !p.claimed && p.role !== 'admin'
+      (p) =>
+        (p.email.toLowerCase() === email.trim().toLowerCase() ||
+          (p.username && p.username.toLowerCase() === username.trim().toLowerCase())) &&
+        !p.claimed &&
+        p.role !== 'admin'
     );
     if (!matchedSeed && !name.trim()) newErrors.name = 'Nama lengkap wajib diisi';
     if (!email.trim()) newErrors.email = 'Email kampus wajib diisi';
@@ -82,13 +105,13 @@ export const AuthScreen = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (!loginEmail.trim()) errs.loginEmail = 'Silakan masukkan email kampus';
+    if (!loginIdentifier.trim()) errs.loginIdentifier = 'Silakan masukkan username atau email kampus';
     if (!loginPassword.trim()) errs.loginPassword = 'Silakan masukkan kata sandi';
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
     setIsSubmitting(true);
-    const res = await login(loginEmail.trim(), loginPassword);
+    const res = await login(loginIdentifier.trim(), loginPassword);
     setIsSubmitting(false);
 
     if (res.success && res.user) {
@@ -98,10 +121,16 @@ export const AuthScreen = () => {
     } else if (res.needsActivation) {
       if (res.role === 'admin') {
         setSelectedRole('admin');
-        setAdminEmail(loginEmail.trim());
+        if (res.email) setAdminEmail(res.email);
+      } else if (res.role === 'panitia') {
+        setSelectedRole('panitia');
+        setIsRegister(false);
+        setBypassPanitiaClaim(false);
+        if (res.username) setPanitiaUsername(res.username);
       } else {
         setSelectedRole(res.role || 'mahasiswa');
-        setEmail(loginEmail.trim());
+        if (res.email) setEmail(res.email);
+        if (res.username) setUsername(res.username);
         setIsRegister(true);
       }
     }
@@ -114,6 +143,7 @@ export const AuthScreen = () => {
     setIsSubmitting(true);
     await registerAccount({
       name: name.trim(),
+      username: username.trim() || undefined,
       email: email.trim(),
       password,
       role: selectedRole === 'panitia' ? 'panitia' : 'mahasiswa',
@@ -143,35 +173,23 @@ export const AuthScreen = () => {
     setIsSubmitting(false);
   };
 
-  const handleSelectSeededProfile = (profile) => {
-    setSelectedRole(profile.role);
-    setErrors({});
+  const handleClaimPanitiaSubmit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!panitiaUsername.trim()) errs.panitiaUsername = 'Username panitia wajib diisi';
+    if (!panitiaPassword || panitiaPassword.length < 6) errs.panitiaPassword = 'Kata sandi minimal 6 karakter';
+    if (panitiaPassword !== panitiaConfirm) errs.panitiaConfirm = 'Konfirmasi kata sandi tidak cocok';
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
-    if (profile.role === 'admin') {
-      if (!authStatus.adminClaimed && !authStatus.hasEnvAdminPasscode) {
-        setAdminName(profile.name);
-        setAdminEmail(profile.email);
-      } else {
-        setIsRegister(false);
-        setLoginEmail(profile.email);
-        setLoginPassword('');
-      }
-      return;
-    }
-
-    if (!profile.claimed) {
-      setIsRegister(true);
-      setName(profile.name);
-      setEmail(profile.email);
-      setNim(profile.nim || '');
-      setOrganization(profile.organization || '');
-      setFaculty(profile.faculty || 'Fakultas Ilmu Komputer');
-      setPassword('');
-    } else {
-      setIsRegister(false);
-      setLoginEmail(profile.email);
-      setLoginPassword('');
-    }
+    setIsSubmitting(true);
+    await claimPanitiaAccount({
+      username: panitiaUsername.trim(),
+      name: panitiaName.trim(),
+      organization: panitiaOrg.trim(),
+      password: panitiaPassword,
+    });
+    setIsSubmitting(false);
   };
 
   return (
@@ -197,62 +215,6 @@ export const AuthScreen = () => {
             boxShadow: '0px 10px 24px -4px rgba(73, 48, 168, 0.08)',
           }}
         >
-          {/* Seeded Campus Profiles Quick Selector */}
-          {authStatus.seededProfiles?.length > 0 && (
-            <div className="mb-6 p-4 rounded-2xl bg-[#F8F9FF] border border-[#7048E8]/15">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7048E8] flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5" /> Profil Kampus Tersedia
-                </span>
-                <span className="text-[11px] text-slate-500">Klik untuk pilih akun</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {authStatus.seededProfiles.map((profile) => {
-                  const isMhs = profile.role === 'mahasiswa';
-                  const isPan = profile.role === 'panitia';
-                  return (
-                    <button
-                      key={profile.id}
-                      type="button"
-                      onClick={() => handleSelectSeededProfile(profile)}
-                      className={`p-2.5 rounded-xl bg-white border transition text-left ${
-                        isMhs
-                          ? 'border-[#7048E8]/20 hover:border-[#7048E8] hover:bg-[#F1EDFF]'
-                          : isPan
-                          ? 'border-[#4169E1]/20 hover:border-[#4169E1] hover:bg-[#EBF1FF]'
-                          : 'border-[#4930A8]/30 hover:border-[#4930A8] hover:bg-[#EDE9FE]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1.5">
-                          {isMhs ? (
-                            <GraduationCap className="w-4 h-4 text-[#7048E8]" />
-                          ) : isPan ? (
-                            <UserCheck className="w-4 h-4 text-[#4169E1]" />
-                          ) : (
-                            <ShieldCheck className="w-4 h-4 text-[#4930A8]" />
-                          )}
-                          <span className="text-xs font-bold text-slate-900 capitalize">{profile.role}</span>
-                        </div>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            profile.claimed
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {profile.claimed ? 'Aktif' : 'Aktivasi'}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-600 mt-1 truncate">{profile.email}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{profile.name}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Role Choice Buttons */}
           <div className="mb-6">
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -279,6 +241,7 @@ export const AuthScreen = () => {
                 type="button"
                 onClick={() => {
                   setSelectedRole('panitia');
+                  setBypassPanitiaClaim(false);
                   setErrors({});
                 }}
                 className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition text-center ${
@@ -310,15 +273,15 @@ export const AuthScreen = () => {
             </div>
           </div>
 
-          {/* Admin First-Run Claim Flow */}
+          {/* Admin First-Run Claim Flow (adminevent) */}
           {showAdminFirstRunClaim ? (
             <form onSubmit={handleClaimAdminSubmit} className="space-y-4">
               <div className="p-3.5 rounded-2xl bg-[#EDE9FE]/70 border border-[#4930A8]/20 text-xs text-[#4930A8]">
                 <p className="font-bold flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4" /> Pengaturan Awal Akun Admin Kampus
+                  <ShieldCheck className="w-4 h-4" /> Aktivasi Awal Akun Admin (adminevent)
                 </p>
                 <p className="mt-1 text-slate-600">
-                  Belum ada kata sandi Admin yang tersimpan. Tetapkan kata sandi pertama untuk mengklaim akses Admin.
+                  Belum ada kata sandi Admin tersimpan di server. Tetapkan kata sandi pertama untuk mengaktifkan login username <code className="font-mono font-bold text-[#4930A8]">adminevent</code>.
                 </p>
               </div>
 
@@ -388,6 +351,116 @@ export const AuthScreen = () => {
                 <span>{isSubmitting ? 'Mengaktifkan...' : 'Aktifkan & Masuk sebagai Admin'}</span>
               </button>
             </form>
+          ) : showPanitiaFirstRunClaim ? (
+            <form onSubmit={handleClaimPanitiaSubmit} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-[#EBF1FF] border border-[#4169E1]/20 text-xs text-[#2343A8]">
+                <p className="font-bold flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4" /> Aktivasi Awal Akun Panitia Event
+                </p>
+                <p className="mt-1 text-slate-600">
+                  Belum ada kata sandi tersimpan untuk akun <code className="font-mono font-bold text-[#4169E1]">panitiaevent</code>. Tetapkan kata sandi sekarang untuk mengakses pengajuan proposal, booking gedung &amp; logistik.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Username Panitia</label>
+                <div className="relative">
+                  <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    value={panitiaUsername}
+                    onChange={(e) => setPanitiaUsername(e.target.value)}
+                    placeholder="panitiaevent"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4169E1] text-sm font-mono"
+                  />
+                </div>
+                {errors.panitiaUsername && <p className="text-xs text-rose-500 mt-1">{errors.panitiaUsername}</p>}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Penanggung Jawab</label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <input
+                      type="text"
+                      value={panitiaName}
+                      onChange={(e) => setPanitiaName(e.target.value)}
+                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4169E1] text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Organisasi / Himpunan</label>
+                  <div className="relative">
+                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <input
+                      type="text"
+                      value={panitiaOrg}
+                      onChange={(e) => setPanitiaOrg(e.target.value)}
+                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4169E1] text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Panitia Baru</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="password"
+                    value={panitiaPassword}
+                    onChange={(e) => setPanitiaPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4169E1] text-sm"
+                  />
+                </div>
+                {errors.panitiaPassword && <p className="text-xs text-rose-500 mt-1">{errors.panitiaPassword}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Kata Sandi</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="password"
+                    value={panitiaConfirm}
+                    onChange={(e) => setPanitiaConfirm(e.target.value)}
+                    placeholder="Ulangi kata sandi"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4169E1] text-sm"
+                  />
+                </div>
+                {errors.panitiaConfirm && <p className="text-xs text-rose-500 mt-1">{errors.panitiaConfirm}</p>}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 rounded-xl bg-[#4169E1] hover:bg-[#2343A8] disabled:opacity-60 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-md"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isSubmitting ? 'Mengaktifkan...' : 'Aktifkan & Masuk sebagai Panitia'}</span>
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setBypassPanitiaClaim(true)}
+                  className="text-slate-500 hover:text-[#4169E1] font-semibold"
+                >
+                  Masuk dengan akun panitia lain
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRegister(true)}
+                  className="text-[#4169E1] hover:underline font-semibold"
+                >
+                  Daftar panitia baru &rarr;
+                </button>
+              </div>
+            </form>
           ) : (
             <>
               {/* Tab Switcher (only Mahasiswa / Panitia can self-register) */}
@@ -424,24 +497,28 @@ export const AuthScreen = () => {
               {!isRegister || selectedRole === 'admin' ? (
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email Kampus</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Username atau Email Kampus
+                    </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                       <input
-                        type="email"
-                        value={loginEmail}
-                        onChange={(e) => setLoginEmail(e.target.value)}
+                        type="text"
+                        value={loginIdentifier}
+                        onChange={(e) => setLoginIdentifier(e.target.value)}
                         placeholder={
                           selectedRole === 'admin'
-                            ? 'hendra@kampus.ac.id'
+                            ? 'adminevent atau hendra@kampus.ac.id'
                             : selectedRole === 'panitia'
-                            ? 'siti@panitia.ac.id'
-                            : 'budi@mahasiswa.ac.id'
+                            ? 'panitiaevent atau siti@panitia.ac.id'
+                            : 'budisantoso atau budi@mahasiswa.ac.id'
                         }
                         className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
                       />
                     </div>
-                    {errors.loginEmail && <p className="text-xs text-rose-500 mt-1">{errors.loginEmail}</p>}
+                    {errors.loginIdentifier && (
+                      <p className="text-xs text-rose-500 mt-1">{errors.loginIdentifier}</p>
+                    )}
                   </div>
 
                   <div>
@@ -458,7 +535,9 @@ export const AuthScreen = () => {
                         className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
                       />
                     </div>
-                    {errors.loginPassword && <p className="text-xs text-rose-500 mt-1">{errors.loginPassword}</p>}
+                    {errors.loginPassword && (
+                      <p className="text-xs text-rose-500 mt-1">{errors.loginPassword}</p>
+                    )}
                   </div>
 
                   <button
@@ -469,22 +548,48 @@ export const AuthScreen = () => {
                     <span>{isSubmitting ? 'Memverifikasi...' : 'Masuk Sekarang'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+
+                  {selectedRole === 'panitia' && !authStatus.panitiaClaimed && !authStatus.hasEnvPanitiaPasscode && (
+                    <button
+                      type="button"
+                      onClick={() => setBypassPanitiaClaim(false)}
+                      className="w-full text-center text-xs font-semibold text-[#4169E1] hover:underline pt-1"
+                    >
+                      Belum mengaktifkan panitiaevent? Klik di sini &rarr;
+                    </button>
+                  )}
                 </form>
               ) : (
                 <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
-                    <div className="relative">
-                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                      <input
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Budi Santoso"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
-                      />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                      <div className="relative">
+                        <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                        <input
+                          type="text"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="Budi Santoso"
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
+                        />
+                      </div>
+                      {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
                     </div>
-                    {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Username (Opsional)</label>
+                      <div className="relative">
+                        <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                        <input
+                          type="text"
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          placeholder={selectedRole === 'panitia' ? 'panitia_ukm' : 'budisantoso'}
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <div>
@@ -495,7 +600,7 @@ export const AuthScreen = () => {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="budi@mahasiswa.ac.id"
+                        placeholder={selectedRole === 'panitia' ? 'panitia@kampus.ac.id' : 'budi@mahasiswa.ac.id'}
                         className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
                       />
                     </div>

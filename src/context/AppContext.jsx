@@ -11,9 +11,14 @@ export const AppProvider = ({ children }) => {
   const [documentations, setDocumentations] = useState([]);
   const [reports, setReports] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [venues, setVenues] = useState([]);
+  const [venueBookings, setVenueBookings] = useState([]);
+  const [proposals, setProposals] = useState([]);
   const [authStatus, setAuthStatus] = useState({
     hasEnvAdminPasscode: false,
     adminClaimed: false,
+    hasEnvPanitiaPasscode: false,
+    panitiaClaimed: false,
     seededProfiles: [],
   });
 
@@ -48,13 +53,20 @@ export const AppProvider = ({ children }) => {
 
   const refreshBootstrap = useCallback(async () => {
     try {
-      const [boot, status] = await Promise.all([api.getBootstrap(), api.getAuthStatus()]);
+      const [boot, status, venueRes] = await Promise.all([
+        api.getBootstrap(),
+        api.getAuthStatus(),
+        api.getVenues(),
+      ]);
       setCurrentUserState(boot.user || null);
       setEvents(boot.events || []);
       setRegistrations(boot.registrations || []);
       setDocumentations(boot.documentations || []);
       setReports(boot.reports || []);
       setCategories(boot.categories || []);
+      setVenues(boot.venues || venueRes?.venues || []);
+      setVenueBookings(venueRes?.bookings || []);
+      setProposals(boot.proposals || []);
       setUsers(boot.users || []);
       setAuthStatus(status);
       if (boot.events?.length > 0) {
@@ -103,6 +115,8 @@ export const AppProvider = ({ children }) => {
         message: err.message,
         needsActivation: Boolean(err.data?.needsActivation),
         role: err.data?.role,
+        username: err.data?.username,
+        email: err.data?.email,
       };
     }
   };
@@ -137,6 +151,21 @@ export const AppProvider = ({ children }) => {
       return { success: true, user: result.user };
     } catch (err) {
       showToast(err.message || 'Gagal mengaktifkan akun Admin.', 'error');
+      return { success: false, message: err.message };
+    }
+  };
+
+  const claimPanitiaAccount = async (payload) => {
+    try {
+      const result = await api.claimPanitia(payload);
+      setApiToken(result.token);
+      setCurrentUserState(result.user);
+      await refreshBootstrap();
+      showToast(`Akun Panitia diaktifkan! Selamat datang, ${result.user.name}.`, 'success');
+      navigateTo('panitia-dashboard');
+      return { success: true, user: result.user };
+    } catch (err) {
+      showToast(err.message || 'Gagal mengaktifkan akun Panitia.', 'error');
       return { success: false, message: err.message };
     }
   };
@@ -291,6 +320,69 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  const saveProposalItem = async (proposalData) => {
+    try {
+      const exists = proposalData.id && proposals.some((p) => p.id === proposalData.id);
+      const res = exists
+        ? await api.updateProposal(proposalData.id, proposalData)
+        : await api.createProposal(proposalData);
+      setProposals((prev) =>
+        exists
+          ? prev.map((p) => (p.id === res.proposal.id ? res.proposal : p))
+          : [res.proposal, ...prev]
+      );
+      if (res.event) {
+        setEvents((prev) => {
+          const evExists = prev.some((e) => e.id === res.event.id);
+          return evExists
+            ? prev.map((e) => (e.id === res.event.id ? res.event : e))
+            : [res.event, ...prev];
+        });
+      }
+      const venueRes = await api.getVenues();
+      setVenueBookings(venueRes?.bookings || []);
+      showToast(
+        proposalData.status === 'draft'
+          ? 'Draft proposal & booking gedung berhasil disimpan.'
+          : 'Proposal event, booking gedung & logistik berhasil diajukan!',
+        'success'
+      );
+      return { success: true, proposal: res.proposal };
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan proposal & pemesanan sarpras.', 'error');
+      return { success: false, message: err.message };
+    }
+  };
+
+  const reviewProposalItem = async (proposalId, status, adminNotes) => {
+    try {
+      const res = await api.reviewProposal(proposalId, status, adminNotes);
+      setProposals((prev) => prev.map((p) => (p.id === res.proposal.id ? res.proposal : p)));
+      if (res.event) {
+        setEvents((prev) => prev.map((e) => (e.id === res.event.id ? res.event : e)));
+      }
+      const venueRes = await api.getVenues();
+      setVenueBookings(venueRes?.bookings || []);
+      showToast(`Status proposal & booking gedung diperbarui: ${status.toUpperCase()}`, 'success');
+      return { success: true };
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses review proposal.', 'error');
+      return { success: false, message: err.message };
+    }
+  };
+
+  const deleteProposalItem = async (proposalId) => {
+    try {
+      await api.deleteProposal(proposalId);
+      setProposals((prev) => prev.filter((p) => p.id !== proposalId));
+      const venueRes = await api.getVenues();
+      setVenueBookings(venueRes?.bookings || []);
+      showToast('Proposal berhasil dihapus.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus proposal.', 'error');
+    }
+  };
+
   const addUserItem = async (newUser) => {
     try {
       const res = await api.createUser(newUser);
@@ -358,6 +450,9 @@ export const AppProvider = ({ children }) => {
         documentations,
         reports,
         categories,
+        venues,
+        venueBookings,
+        proposals,
         authStatus,
         isLoading,
         activeScreen,
@@ -369,6 +464,7 @@ export const AppProvider = ({ children }) => {
         login,
         registerAccount,
         claimAdminAccount,
+        claimPanitiaAccount,
         logout,
         switchRole,
         requestRoleLogin,
@@ -385,6 +481,9 @@ export const AppProvider = ({ children }) => {
         saveDocumentationItem,
         saveReportItem,
         updateReportStatus,
+        saveProposalItem,
+        reviewProposalItem,
+        deleteProposalItem,
         addUserItem,
         updateUserItem,
         saveCategoryItem,

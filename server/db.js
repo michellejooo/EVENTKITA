@@ -3,6 +3,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   SEED_USERS,
+  SEED_VENUES,
+  SEED_PROPOSALS,
   SEED_CATEGORIES,
   SEED_EVENTS,
   SEED_REGISTRATIONS,
@@ -24,6 +26,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
+    username TEXT NULL COLLATE NOCASE,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NULL,
@@ -35,6 +38,44 @@ db.exec(`
     phone TEXT NULL,
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended')),
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS venues (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    building TEXT NOT NULL,
+    capacity INTEGER NOT NULL DEFAULT 100,
+    facilities_json TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS proposals (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NULL,
+    organizer_id TEXT NOT NULL,
+    organizer_name TEXT NOT NULL,
+    organizer_contact TEXT NULL,
+    event_title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    proposal_summary TEXT NOT NULL,
+    proposal_doc_url TEXT NULL,
+    event_date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    estimated_participants INTEGER NOT NULL DEFAULT 50,
+    estimated_budget INTEGER NOT NULL DEFAULT 0,
+    venue_id TEXT NOT NULL,
+    venue_name TEXT NOT NULL,
+    booking_status TEXT NOT NULL DEFAULT 'pending' CHECK(booking_status IN ('pending', 'approved', 'rejected')),
+    logistics_json TEXT NOT NULL DEFAULT '[]',
+    logistics_notes TEXT NULL,
+    status TEXT NOT NULL DEFAULT 'submitted' CHECK(status IN ('draft', 'submitted', 'approved', 'revision_requested', 'rejected')),
+    admin_notes TEXT NULL,
+    reviewed_by TEXT NULL,
+    reviewed_at TEXT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS categories (
@@ -141,15 +182,24 @@ db.exec(`
   );
 `);
 
-function seedContent({ resetUsers = false } = {}) {
+// Safe migration for existing SQLite databases created before username column existed
+const userColumns = db.prepare('PRAGMA table_info(users)').all();
+if (!userColumns.some((c) => c.name === 'username')) {
+  db.exec('ALTER TABLE users ADD COLUMN username TEXT NULL');
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE)');
+
+function seedContent() {
   const insertUser = db.prepare(`
-    INSERT OR IGNORE INTO users (id, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT OR IGNORE INTO users (id, username, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const updateUsername = db.prepare("UPDATE users SET username = ? WHERE id = ? AND (username IS NULL OR username = '')");
 
   for (const u of SEED_USERS) {
     insertUser.run(
       u.id,
+      u.username || null,
       u.name,
       u.email,
       null,
@@ -162,10 +212,17 @@ function seedContent({ resetUsers = false } = {}) {
       u.status,
       u.createdAt
     );
+    if (u.username) {
+      updateUsername.run(u.username, u.id);
+    }
   }
 
-  if (resetUsers) {
-    // Keep existing user credentials untouched on soft reset
+  const insertVenue = db.prepare(`
+    INSERT OR REPLACE INTO venues (id, name, building, capacity, facilities_json, active)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const v of SEED_VENUES) {
+    insertVenue.run(v.id, v.name, v.building, v.capacity, JSON.stringify(v.facilities || []), v.active ? 1 : 0);
   }
 
   const insertCat = db.prepare(`
@@ -217,6 +274,46 @@ function seedContent({ resetUsers = false } = {}) {
       JSON.stringify(e.benefits || []),
       JSON.stringify(e.requirements || []),
       e.createdAt
+    );
+  }
+
+  const insertProposal = db.prepare(`
+    INSERT OR REPLACE INTO proposals (
+      id, event_id, organizer_id, organizer_name, organizer_contact, event_title,
+      category, description, proposal_summary, proposal_doc_url, event_date,
+      start_time, end_time, estimated_participants, estimated_budget, venue_id,
+      venue_name, booking_status, logistics_json, logistics_notes, status,
+      admin_notes, reviewed_by, reviewed_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const p of SEED_PROPOSALS) {
+    insertProposal.run(
+      p.id,
+      p.eventId || null,
+      p.organizerId,
+      p.organizerName,
+      p.organizerContact || null,
+      p.eventTitle,
+      p.category,
+      p.description,
+      p.proposalSummary,
+      p.proposalDocUrl || null,
+      p.eventDate,
+      p.startTime,
+      p.endTime,
+      p.estimatedParticipants,
+      p.estimatedBudget,
+      p.venueId,
+      p.venueName,
+      p.bookingStatus,
+      JSON.stringify(p.logistics || []),
+      p.logisticsNotes || null,
+      p.status,
+      p.adminNotes || null,
+      p.reviewedBy || null,
+      p.reviewedAt || null,
+      p.createdAt,
+      p.updatedAt
     );
   }
 
@@ -306,8 +403,11 @@ function seedContent({ resetUsers = false } = {}) {
 }
 
 export function initDatabase() {
-  const countRow = db.prepare('SELECT COUNT(*) AS count FROM events').get();
-  if (!countRow || countRow.count === 0) {
+  const eventCount = db.prepare('SELECT COUNT(*) AS count FROM events').get();
+  const venueCount = db.prepare('SELECT COUNT(*) AS count FROM venues').get();
+  const proposalCount = db.prepare('SELECT COUNT(*) AS count FROM proposals').get();
+
+  if (!eventCount?.count || !venueCount?.count || !proposalCount?.count) {
     db.exec('BEGIN');
     try {
       seedContent();
@@ -315,6 +415,14 @@ export function initDatabase() {
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
+    }
+  } else {
+    // Ensure seeded usernames are populated on existing DBs
+    const updateUsername = db.prepare(
+      "UPDATE users SET username = ? WHERE id = ? AND (username IS NULL OR username = '')"
+    );
+    for (const u of SEED_USERS) {
+      if (u.username) updateUsername.run(u.username, u.id);
     }
   }
 }
@@ -325,9 +433,11 @@ export function resetSeedData() {
     db.exec('DELETE FROM activity_reports');
     db.exec('DELETE FROM documentations');
     db.exec('DELETE FROM registrations');
+    db.exec('DELETE FROM proposals');
+    db.exec('DELETE FROM venues');
     db.exec('DELETE FROM events');
     db.exec('DELETE FROM categories');
-    seedContent({ resetUsers: true });
+    seedContent();
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -336,6 +446,50 @@ export function resetSeedData() {
 }
 
 // Row mappers
+export function mapVenueRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    building: row.building,
+    capacity: row.capacity,
+    facilities: safeJsonParse(row.facilities_json, []),
+    active: Boolean(row.active),
+  };
+}
+
+export function mapProposalRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    eventId: row.event_id || undefined,
+    organizerId: row.organizer_id,
+    organizerName: row.organizer_name,
+    organizerContact: row.organizer_contact || '',
+    eventTitle: row.event_title,
+    category: row.category,
+    description: row.description,
+    proposalSummary: row.proposal_summary,
+    proposalDocUrl: row.proposal_doc_url || '',
+    eventDate: row.event_date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    estimatedParticipants: row.estimated_participants,
+    estimatedBudget: row.estimated_budget,
+    venueId: row.venue_id,
+    venueName: row.venue_name,
+    bookingStatus: row.booking_status,
+    logistics: safeJsonParse(row.logistics_json, []),
+    logisticsNotes: row.logistics_notes || '',
+    status: row.status,
+    adminNotes: row.admin_notes || undefined,
+    reviewedBy: row.reviewed_by || undefined,
+    reviewedAt: row.reviewed_at || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export function mapEventRow(row) {
   if (!row) return null;
   return {
@@ -464,4 +618,10 @@ export function getUserById(id) {
 
 export function getUserByEmail(email) {
   return db.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').get(email);
+}
+
+export function getUserByIdentifier(identifier) {
+  return db
+    .prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE')
+    .get(identifier, identifier);
 }

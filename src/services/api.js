@@ -43,10 +43,24 @@ async function apiRequest(path, options = {}) {
 
 export const api = {
   getAuthStatus: () => apiRequest('/api/auth/status'),
-  login: (email, password) => apiRequest('/api/auth/login', { method: 'POST', body: { email, password } }),
+  login: (identifier, password) =>
+    apiRequest('/api/auth/login', { method: 'POST', body: { identifier, password } }),
   register: (payload) => apiRequest('/api/auth/register', { method: 'POST', body: payload }),
   claimAdmin: (payload) => apiRequest('/api/auth/claim-admin', { method: 'POST', body: payload }),
+  claimPanitia: (payload) => apiRequest('/api/auth/claim-panitia', { method: 'POST', body: payload }),
   getBootstrap: () => apiRequest('/api/bootstrap'),
+
+  getVenues: () => apiRequest('/api/venues'),
+  getProposals: () => apiRequest('/api/proposals'),
+  createProposal: (payload) => apiRequest('/api/proposals', { method: 'POST', body: payload }),
+  updateProposal: (id, payload) =>
+    apiRequest(`/api/proposals/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  reviewProposal: (id, status, adminNotes) =>
+    apiRequest(`/api/proposals/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: { status, adminNotes },
+    }),
+  deleteProposal: (id) => apiRequest(`/api/proposals/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   createEvent: (payload) => apiRequest('/api/events', { method: 'POST', body: payload }),
   updateEvent: (id, payload) => apiRequest(`/api/events/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),

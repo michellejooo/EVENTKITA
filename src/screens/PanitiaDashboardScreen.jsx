@@ -13,6 +13,7 @@ import {
   Edit,
   Trash2,
   TrendingUp,
+  Building2,
 } from 'lucide-react';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 
@@ -103,8 +104,8 @@ export const PanitiaDashboardScreen = () => {
   return (
     <div className="min-h-screen bg-[#F8F9FF] pb-24 pt-6 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 sm:mb-8">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1">
               <span className="p-1.5 rounded-lg bg-[#EBF1FF] text-[#4169E1]">
                 <LayoutDashboard className="w-4 h-4" />
@@ -112,25 +113,34 @@ export const PanitiaDashboardScreen = () => {
               <span className="text-xs font-bold uppercase tracking-wider text-[#4169E1]">Organizer Workspace</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
-              Dashboard Panitia & Pengelola
+              Dashboard Panitia &amp; Pengelola
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
               Pantau seluruh siklus event: pembuatan proposal, verifikasi kampus, kuota pendaftaran, scanner presensi, hingga LPJ.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2.5 shrink-0">
+            <button
+              onClick={() => navigateTo('proposals')}
+              className="px-3.5 py-2.5 rounded-xl border border-[#7048E8]/25 bg-white hover:bg-[#F1EDFF] text-[#7048E8] text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+            >
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>Proposal &amp; Gedung</span>
+            </button>
             <button
               onClick={() => navigateTo('participants')}
-              className="px-4 py-2.5 rounded-xl border border-[#4169E1]/30 bg-white hover:bg-[#EBF1FF] text-[#4169E1] text-xs font-bold transition flex items-center gap-2 shadow-2xs"
+              className="px-3.5 py-2.5 rounded-xl border border-[#4169E1]/30 bg-white hover:bg-[#EBF1FF] text-[#4169E1] text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
             >
-              <QrCode className="w-4 h-4" /> Scanner Presensi QR
+              <QrCode className="w-4 h-4 shrink-0" />
+              <span>Scanner QR</span>
             </button>
             <button
               onClick={() => navigateTo('manage-event')}
-              className="px-5 py-2.5 rounded-xl bg-[#7048E8] hover:bg-[#4930A8] text-white text-xs font-bold transition flex items-center gap-2 shadow-md shadow-[#7048E8]/20"
+              className="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-xl bg-[#7048E8] hover:bg-[#4930A8] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-[#7048E8]/20 whitespace-nowrap"
             >
-              <CalendarPlus className="w-4 h-4" /> + Buat Event Baru
+              <CalendarPlus className="w-4 h-4 shrink-0" />
+              <span>+ Buat Event Baru</span>
             </button>
           </div>
         </div>
@@ -289,13 +299,13 @@ export const PanitiaDashboardScreen = () => {
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0 justify-end">
+                    <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0 justify-between sm:justify-end">
                       <button
                         onClick={() => navigateTo('participants', event.id)}
-                        className="p-2.5 rounded-xl border border-slate-200 text-slate-700 hover:text-[#4169E1] hover:bg-[#EBF1FF] transition flex items-center gap-1.5 text-xs font-semibold"
+                        className="p-2.5 rounded-xl border border-slate-200 text-slate-700 hover:text-[#4169E1] hover:bg-[#EBF1FF] transition flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
                         title="Daftar Peserta & QR Scanner"
                       >
-                        <QrCode className="w-4 h-4 text-[#4169E1]" />
+                        <QrCode className="w-4 h-4 text-[#4169E1] shrink-0" />
                         <span>Peserta ({event.registeredCount})</span>
                       </button>
 

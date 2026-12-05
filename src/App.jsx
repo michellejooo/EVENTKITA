@@ -19,6 +19,7 @@ import { ParticipantsScreen } from './screens/ParticipantsScreen';
 import { DocumentationScreen } from './screens/DocumentationScreen';
 import { ActivityReportsScreen } from './screens/ActivityReportsScreen';
 import { AdminDashboardScreen } from './screens/AdminDashboardScreen';
+import { ProposalSarprasScreen } from './screens/ProposalSarprasScreen';
 import { ShieldAlert, RotateCcw } from 'lucide-react';
 
 const MainRouter = () => {
@@ -180,6 +181,30 @@ const MainRouter = () => {
         }
         return <ActivityReportsScreen />;
 
+      case 'proposals':
+        if (role !== 'panitia' && role !== 'admin') {
+          return (
+            <div className="min-h-[70vh] flex items-center justify-center p-6 bg-[#F8F9FF]">
+              <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xl max-w-md text-center">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
+                  <ShieldAlert className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 font-display">Akses Proposal &amp; Sarpras</h3>
+                <p className="text-xs text-slate-500 mt-2 mb-6">
+                  Pengajuan proposal event, booking gedung, dan permintaan logistik hanya dapat diakses oleh Panitia atau Admin Kampus.
+                </p>
+                <button
+                  onClick={() => switchRole('panitia')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#4169E1] hover:bg-[#0f45be] text-white text-xs font-bold transition shadow-sm"
+                >
+                  Masuk sebagai Akun Panitia &rarr;
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return <ProposalSarprasScreen />;
+
       case 'admin-dashboard':
         if (role !== 'admin') {
           return (
@@ -210,7 +235,7 @@ const MainRouter = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FF]">
+    <div className="min-h-screen flex flex-col bg-[#F8F9FF] overflow-x-clip">
       <Navbar />
 
       <div className="flex-1">{renderScreen()}</div>

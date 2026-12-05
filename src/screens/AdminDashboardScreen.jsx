@@ -9,6 +9,7 @@ import {
   Layers,
   Plus,
   Search,
+  Building2,
 } from 'lucide-react';
 import { RoleBadge } from '../components/common/RoleBadge';
 
@@ -17,6 +18,7 @@ export const AdminDashboardScreen = () => {
     events,
     users,
     categories,
+    proposals,
     updateEventStatus,
     addUserItem,
     updateUserItem,
@@ -137,30 +139,42 @@ export const AdminDashboardScreen = () => {
   return (
     <div className="min-h-screen bg-[#F8F9FF] pb-24 pt-6 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 sm:mb-8">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1">
               <span className="p-1.5 rounded-lg bg-[#EDE9FE] text-[#4930A8]">
                 <ShieldCheck className="w-4 h-4" />
               </span>
               <span className="text-xs font-bold uppercase tracking-wider text-[#4930A8]">
-                Biro Kemahasiswaan & Kerjasama (BIMA)
+                Biro Kemahasiswaan &amp; Kerjasama (BIMA)
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
-              Admin & Governance Dashboard
+              Admin &amp; Governance Dashboard
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
               Pusat kendali operasional kampus: verifikasi pengajuan event, manajemen hak akses pengguna, dan pengelolaan kategori.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2.5 shrink-0">
+            <button
+              onClick={() => navigateTo('proposals')}
+              className="px-3.5 py-2.5 rounded-xl bg-[#4930A8] hover:bg-[#382487] text-white text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>Proposal &amp; Gedung</span>
+              {proposals.filter((p) => p.status === 'submitted').length > 0 && (
+                <span className="bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                  {proposals.filter((p) => p.status === 'submitted').length}
+                </span>
+              )}
+            </button>
             <button
               onClick={() => navigateTo('explore')}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs"
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs whitespace-nowrap text-center"
             >
-              Lihat Tampilan Publik &rarr;
+              Tampilan Publik &rarr;
             </button>
           </div>
         </div>
@@ -211,35 +225,35 @@ export const AdminDashboardScreen = () => {
           </div>
         </div>
 
-        <div className="flex rounded-2xl bg-white p-1.5 border border-[#7048E8]/10 shadow-xs mb-6 max-w-xl">
+        <div className="grid grid-cols-3 sm:inline-flex rounded-2xl bg-white p-1.5 border border-[#7048E8]/10 shadow-xs mb-6 w-full sm:w-auto gap-1">
           <button
             onClick={() => setActiveTab('verification')}
-            className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-2 sm:px-4 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === 'verification' ? 'bg-[#4930A8] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Verifikasi Event ({pendingEvents.length})</span>
+            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden xs:inline" />
+            <span>Verifikasi ({pendingEvents.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('users')}
-            className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-2 sm:px-4 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === 'users' ? 'bg-[#4930A8] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Users className="w-4 h-4" />
-            <span>Kelola Pengguna ({users.length})</span>
+            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden xs:inline" />
+            <span>Pengguna ({users.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('categories')}
-            className={`flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-2 sm:px-4 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === 'categories' ? 'bg-[#4930A8] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            <span>Kategori Kegiatan ({categories.length})</span>
+            <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden xs:inline" />
+            <span>Kategori ({categories.length})</span>
           </button>
         </div>
 
