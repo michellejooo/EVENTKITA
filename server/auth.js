@@ -46,6 +46,18 @@ export function verifyEnvPanitiaPasscode(inputPassword) {
   return crypto.timingSafeEqual(expectedDigest, actualDigest);
 }
 
+export function hasEnvMahasiswaPasscode() {
+  return Boolean(process.env.MAHASISWA_PASSCODE && process.env.MAHASISWA_PASSCODE.trim().length > 0);
+}
+
+export function verifyEnvMahasiswaPasscode(inputPassword) {
+  const configured = process.env.MAHASISWA_PASSCODE;
+  if (!configured || !configured.trim()) return false;
+  const expectedDigest = crypto.createHash('sha256').update(configured).digest();
+  const actualDigest = crypto.createHash('sha256').update(String(inputPassword || '')).digest();
+  return crypto.timingSafeEqual(expectedDigest, actualDigest);
+}
+
 export function signToken(user) {
   const payload = {
     sub: user.id,
@@ -148,7 +160,7 @@ export function requireRole(...allowedRoles) {
       return res.status(401).json({ error: 'Otentikasi diperlukan.' });
     }
     if (!allowedRoles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Anda tidak memiliki hak akses untuk tindakan ini.' });
+      return res.status(401).json({ error: 'Anda tidak memiliki hak akses untuk tindakan ini.' });
     }
     next();
   };

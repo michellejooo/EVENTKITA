@@ -195,6 +195,9 @@ function seedContent() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const updateUsername = db.prepare("UPDATE users SET username = ? WHERE id = ? AND (username IS NULL OR username = '')");
+  const migrateMhsUsername = db.prepare(
+    "UPDATE users SET username = 'mahasiswa' WHERE id = 'user-mhs-1' AND username = 'budisantoso' AND NOT EXISTS (SELECT 1 FROM users WHERE LOWER(username) = 'mahasiswa')"
+  );
 
   for (const u of SEED_USERS) {
     insertUser.run(
@@ -216,6 +219,7 @@ function seedContent() {
       updateUsername.run(u.username, u.id);
     }
   }
+  migrateMhsUsername.run();
 
   const insertVenue = db.prepare(`
     INSERT OR REPLACE INTO venues (id, name, building, capacity, facilities_json, active)
@@ -424,6 +428,9 @@ export function initDatabase() {
     for (const u of SEED_USERS) {
       if (u.username) updateUsername.run(u.username, u.id);
     }
+    db.prepare(
+      "UPDATE users SET username = 'mahasiswa' WHERE id = 'user-mhs-1' AND username = 'budisantoso' AND NOT EXISTS (SELECT 1 FROM users WHERE LOWER(username) = 'mahasiswa')"
+    ).run();
   }
 }
 

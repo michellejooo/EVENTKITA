@@ -43,8 +43,8 @@ async function apiRequest(path, options = {}) {
 
 export const api = {
   getAuthStatus: () => apiRequest('/api/auth/status'),
-  login: (identifier, password) =>
-    apiRequest('/api/auth/login', { method: 'POST', body: { identifier, password } }),
+  login: (identifier, password, role) =>
+    apiRequest('/api/auth/login', { method: 'POST', body: { identifier, password, role } }),
   register: (payload) => apiRequest('/api/auth/register', { method: 'POST', body: payload }),
   claimAdmin: (payload) => apiRequest('/api/auth/claim-admin', { method: 'POST', body: payload }),
   claimPanitia: (payload) => apiRequest('/api/auth/claim-panitia', { method: 'POST', body: payload }),

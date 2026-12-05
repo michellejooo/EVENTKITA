@@ -25,6 +25,8 @@ import {
   verifyEnvAdminPasscode,
   hasEnvPanitiaPasscode,
   verifyEnvPanitiaPasscode,
+  hasEnvMahasiswaPasscode,
+  verifyEnvMahasiswaPasscode,
   signToken,
   sanitizeUser,
   isValidHttpUrl,
@@ -58,6 +60,7 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/auth/status', (_req, res) => {
   const envAdminPasscodeSet = hasEnvAdminPasscode();
   const envPanitiaPasscodeSet = hasEnvPanitiaPasscode();
+  const envMahasiswaPasscodeSet = hasEnvMahasiswaPasscode();
   const adminWithHash = db
     .prepare("SELECT id FROM users WHERE role = 'admin' AND password_hash IS NOT NULL LIMIT 1")
     .get();
@@ -85,6 +88,8 @@ app.get('/api/auth/status', (_req, res) => {
         ? envAdminPasscodeSet || Boolean(u.password_hash)
         : u.id === 'user-panitia-1'
         ? envPanitiaPasscodeSet || Boolean(u.password_hash)
+        : u.id === 'user-mhs-1'
+        ? envMahasiswaPasscodeSet || Boolean(u.password_hash)
         : Boolean(u.password_hash),
   }));
 
@@ -93,6 +98,7 @@ app.get('/api/auth/status', (_req, res) => {
     adminClaimed: envAdminPasscodeSet || Boolean(adminWithHash),
     hasEnvPanitiaPasscode: envPanitiaPasscodeSet,
     panitiaClaimed: envPanitiaPasscodeSet || Boolean(panitiaWithHash),
+    hasEnvMahasiswaPasscode: envMahasiswaPasscodeSet,
     seededProfiles,
   });
 });
@@ -105,7 +111,7 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 // Auth Routes: Login (Username or Email), Register, Claim Panitia / Admin
 // ---------------------------------------------------------------------------
 app.post('/api/auth/login', (req, res) => {
-  const { email, identifier, password } = req.body || {};
+  const { email, identifier, password, role } = req.body || {};
   const loginId =
     typeof identifier === 'string' && identifier.trim()
       ? identifier.trim()
@@ -117,13 +123,27 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(400).json({ error: 'Username/email dan kata sandi wajib diisi.' });
   }
 
+  const requestedRole =
+    role === 'admin' || role === 'panitia' || role === 'mahasiswa' ? role : null;
+
   const userRow = getUserByIdentifier(loginId);
   if (!userRow) {
     return res.status(401).json({ error: 'Username/email atau kata sandi tidak valid.' });
   }
 
+  if (requestedRole && userRow.role !== requestedRole) {
+    const roleNames = {
+      admin: 'Admin',
+      panitia: 'Panitia',
+      mahasiswa: 'Mahasiswa',
+    };
+    return res.status(400).json({
+      error: `Akun ini terdaftar sebagai ${roleNames[userRow.role] || userRow.role}. Silakan pilih peran ${roleNames[userRow.role] || userRow.role} untuk masuk.`,
+    });
+  }
+
   if (userRow.status === 'suspended') {
-    return res.status(403).json({ error: 'Akun ini sedang ditangguhkan oleh Administrator.' });
+    return res.status(401).json({ error: 'Akun ini sedang ditangguhkan oleh Administrator.' });
   }
 
   // Admin: process.env.ADMIN_PASSCODE overrides fallback hash when set
@@ -136,15 +156,20 @@ app.post('/api/auth/login', (req, res) => {
     if (!verifyEnvPanitiaPasscode(password)) {
       return res.status(401).json({ error: 'Kata sandi Panitia tidak sesuai.' });
     }
+  } else if (userRow.id === 'user-mhs-1' && hasEnvMahasiswaPasscode()) {
+    // Primary Mahasiswa (mahasiswa): process.env.MAHASISWA_PASSCODE overrides fallback hash when set
+    if (!verifyEnvMahasiswaPasscode(password)) {
+      return res.status(401).json({ error: 'Kata sandi Mahasiswa tidak sesuai.' });
+    }
   } else {
     if (!userRow.password_hash) {
-      return res.status(403).json({
-        error:
+      return res.status(200).json({
+        message:
           userRow.role === 'admin'
-            ? 'Akun Admin belum diaktifkan. Silakan atur kata sandi Admin terlebih dahulu.'
+            ? 'Akun Admin belum diaktifkan. Silakan konfirmasi ulang kata sandi Admin terlebih dahulu.'
             : userRow.role === 'panitia'
-            ? 'Akun Panitia belum diaktifkan. Silakan tetapkan kata sandi akun Panitia terlebih dahulu.'
-            : 'Akun ini belum diaktifkan. Silakan atur kata sandi melalui menu Aktivasi / Daftar.',
+            ? 'Akun Panitia belum diaktifkan. Silakan konfirmasi ulang kata sandi akun Panitia terlebih dahulu.'
+            : 'Akun ini belum diaktifkan. Silakan konfirmasi ulang kata sandi Anda.',
         needsActivation: true,
         role: userRow.role,
         username: userRow.username || undefined,
@@ -179,7 +204,7 @@ app.post('/api/auth/register', (req, res) => {
 
   const targetRole = role === 'panitia' ? 'panitia' : role === 'mahasiswa' ? 'mahasiswa' : null;
   if (!targetRole) {
-    return res.status(403).json({ error: 'Registrasi publik hanya tersedia untuk peran Mahasiswa atau Panitia.' });
+    return res.status(400).json({ error: 'Registrasi publik hanya tersedia untuk peran Mahasiswa atau Panitia.' });
   }
 
   const existing = getUserByEmail(cleanEmail) || (cleanUsername ? getUserByIdentifier(cleanUsername) : null);
@@ -631,7 +656,7 @@ app.post('/api/proposals', requireAuth, requireRole('panitia', 'admin'), (req, r
         linkedEventId = null;
       } else if (req.user.role !== 'admin' && existingEvent.organizer_id !== req.user.id) {
         db.exec('ROLLBACK');
-        return res.status(403).json({ error: 'Anda tidak memiliki izin menautkan proposal ke event ini.' });
+        return res.status(401).json({ error: 'Anda tidak memiliki izin menautkan proposal ke event ini.' });
       }
     }
 
@@ -727,7 +752,7 @@ app.put('/api/proposals/:id', requireAuth, requireRole('panitia', 'admin'), (req
     return res.status(404).json({ error: 'Proposal tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && existing.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda hanya dapat menyunting proposal milik Anda sendiri.' });
+    return res.status(401).json({ error: 'Anda hanya dapat menyunting proposal milik Anda sendiri.' });
   }
 
   const payload = req.body || {};
@@ -918,7 +943,7 @@ app.delete('/api/proposals/:id', requireAuth, requireRole('panitia', 'admin'), (
     return res.status(404).json({ error: 'Proposal tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && existing.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda tidak memiliki izin menghapus proposal ini.' });
+    return res.status(401).json({ error: 'Anda tidak memiliki izin menghapus proposal ini.' });
   }
   db.prepare('DELETE FROM proposals WHERE id = ?').run(existing.id);
   return res.json({ deletedId: existing.id });
@@ -1019,7 +1044,7 @@ app.put('/api/events/:id', requireAuth, requireRole('panitia', 'admin'), (req, r
     return res.status(404).json({ error: 'Event tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && existingRow.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda hanya dapat menyunting event milik Anda sendiri.' });
+    return res.status(401).json({ error: 'Anda hanya dapat menyunting event milik Anda sendiri.' });
   }
 
   const payload = req.body || {};
@@ -1109,7 +1134,7 @@ app.delete('/api/events/:id', requireAuth, requireRole('panitia', 'admin'), (req
     return res.status(404).json({ error: 'Event tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && existing.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda tidak memiliki izin menghapus event ini.' });
+    return res.status(401).json({ error: 'Anda tidak memiliki izin menghapus event ini.' });
   }
 
   db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
@@ -1212,7 +1237,7 @@ app.delete('/api/registrations/:id', requireAuth, (req, res) => {
     const isOwner = regRow.user_id === req.user.id || regRow.user_email.toLowerCase() === req.user.email.toLowerCase();
     if (!isOwner && req.user.role !== 'admin') {
       db.exec('ROLLBACK');
-      return res.status(403).json({ error: 'Anda tidak memiliki izin membatalkan pendaftaran ini.' });
+      return res.status(401).json({ error: 'Anda tidak memiliki izin membatalkan pendaftaran ini.' });
     }
 
     db.prepare('DELETE FROM registrations WHERE id = ?').run(regRow.id);
@@ -1253,7 +1278,7 @@ app.post('/api/attendance/check-in', requireAuth, requireRole('panitia', 'admin'
 
   const eventRow = db.prepare('SELECT * FROM events WHERE id = ?').get(regRow.event_id);
   if (req.user.role !== 'admin' && eventRow && eventRow.organizer_id !== req.user.id) {
-    return res.status(403).json({
+    return res.status(401).json({
       status: 'invalid',
       message: 'Anda bukan panitia penyelenggara untuk tiket event ini.',
     });
@@ -1289,7 +1314,7 @@ app.patch('/api/registrations/:id/attendance', requireAuth, requireRole('panitia
 
   const eventRow = db.prepare('SELECT * FROM events WHERE id = ?').get(regRow.event_id);
   if (req.user.role !== 'admin' && eventRow && eventRow.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda tidak memiliki izin mengubah presensi peserta ini.' });
+    return res.status(401).json({ error: 'Anda tidak memiliki izin mengubah presensi peserta ini.' });
   }
 
   const nextCheckedIn = regRow.checked_in ? 0 : 1;
@@ -1323,7 +1348,7 @@ app.post('/api/documentations', requireAuth, requireRole('panitia', 'admin'), (r
     return res.status(404).json({ error: 'Event terkait tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && eventRow.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda hanya dapat mengunggah dokumentasi untuk event Anda sendiri.' });
+    return res.status(401).json({ error: 'Anda hanya dapat mengunggah dokumentasi untuk event Anda sendiri.' });
   }
 
   const photos = Array.isArray(payload.photos) ? payload.photos.filter(Boolean) : [];
@@ -1383,7 +1408,7 @@ app.post('/api/reports', requireAuth, requireRole('panitia', 'admin'), (req, res
     return res.status(404).json({ error: 'Event tidak ditemukan.' });
   }
   if (req.user.role !== 'admin' && eventRow.organizer_id !== req.user.id) {
-    return res.status(403).json({ error: 'Anda tidak memiliki akses membuat LPJ untuk event ini.' });
+    return res.status(401).json({ error: 'Anda tidak memiliki akses membuat LPJ untuk event ini.' });
   }
 
   const id = payload.id && String(payload.id).startsWith('lpj-') ? String(payload.id) : `lpj-${Date.now()}`;

@@ -1,7 +1,7 @@
 export const SEED_USERS = [
   {
     id: 'user-mhs-1',
-    username: 'budisantoso',
+    username: 'mahasiswa',
     name: 'Budi Santoso',
     email: 'budi@mahasiswa.ac.id',
     role: 'mahasiswa',
