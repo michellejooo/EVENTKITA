@@ -408,10 +408,19 @@ function seedContent() {
 
 export function initDatabase() {
   const eventCount = db.prepare('SELECT COUNT(*) AS count FROM events').get();
+  const discoverableCount = db
+    .prepare("SELECT COUNT(*) AS count FROM events WHERE status IN ('approved', 'completed')")
+    .get();
+  const regCount = db.prepare('SELECT COUNT(*) AS count FROM registrations').get();
   const venueCount = db.prepare('SELECT COUNT(*) AS count FROM venues').get();
   const proposalCount = db.prepare('SELECT COUNT(*) AS count FROM proposals').get();
 
-  if (!eventCount?.count || !venueCount?.count || !proposalCount?.count) {
+  if (
+    !eventCount?.count ||
+    !venueCount?.count ||
+    !proposalCount?.count ||
+    (!discoverableCount?.count && !regCount?.count)
+  ) {
     db.exec('BEGIN');
     try {
       seedContent();

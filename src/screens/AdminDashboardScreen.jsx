@@ -29,6 +29,8 @@ export const AdminDashboardScreen = () => {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('verification');
+  const [eventStatusFilter, setEventStatusFilter] = useState('all');
+  const [eventSearchQuery, setEventSearchQuery] = useState('');
 
   const [selectedEventForReview, setSelectedEventForReview] = useState(null);
   const [reviewNotes, setReviewNotes] = useState('');
@@ -50,9 +52,33 @@ export const AdminDashboardScreen = () => {
   const [userRoleFilter, setUserRoleFilter] = useState('all');
 
   const pendingEvents = events.filter((e) => e.status === 'pending');
-  const totalApproved = events.filter((e) => e.status === 'approved').length;
+  const approvedEvents = events.filter((e) => e.status === 'approved' || e.status === 'completed');
+  const rejectedEvents = events.filter((e) => e.status === 'rejected');
+  const totalApproved = approvedEvents.length;
   const totalStudents = users.filter((u) => u.role === 'mahasiswa').length;
   const totalOrganizers = users.filter((u) => u.role === 'panitia').length;
+
+  const filteredAdminEvents = events.filter((event) => {
+    if (eventStatusFilter === 'approved' && event.status !== 'approved' && event.status !== 'completed') {
+      return false;
+    }
+    if (eventStatusFilter === 'pending' && event.status !== 'pending') return false;
+    if (eventStatusFilter === 'rejected' && event.status !== 'rejected') return false;
+    if (eventSearchQuery.trim()) {
+      const q = eventSearchQuery.toLowerCase();
+      return (
+        event.title.toLowerCase().includes(q) ||
+        event.organizerName.toLowerCase().includes(q) ||
+        event.category.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const openReviewModal = (event) => {
+    setSelectedEventForReview(event);
+    setReviewNotes(event.adminNotes || '');
+  };
 
   const handleApproveEvent = (event) => {
     updateEventStatus(event.id, 'approved', reviewNotes || 'Event telah memenuhi syarat Biro Kemahasiswaan.');
@@ -180,49 +206,82 @@ export const AdminDashboardScreen = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-          <div className="bg-white rounded-2xl p-5 border border-amber-200 shadow-[0_4px_16px_-2px_rgba(245,158,11,0.08)] relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('verification');
+              setEventStatusFilter('pending');
+            }}
+            className="text-left bg-white rounded-2xl p-5 border border-amber-200 hover:border-amber-400 shadow-[0_4px_16px_-2px_rgba(245,158,11,0.08)] relative overflow-hidden transition group"
+          >
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">Antrian Verifikasi</span>
-              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">Belum Disetujui</span>
+              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition">
                 <Clock className="w-4 h-4" />
               </div>
             </div>
             <div className="text-3xl font-extrabold text-amber-800 font-display">{pendingEvents.length}</div>
-            <p className="text-[11px] text-amber-600 font-medium mt-1">Proposal event membutuhkan approval</p>
-          </div>
+            <p className="text-[11px] text-amber-600 font-medium mt-1">Menunggu persetujuan admin &bull; klik untuk lihat</p>
+          </button>
 
-          <div className="bg-white rounded-2xl p-5 border border-emerald-100 shadow-[0_4px_16px_-2px_rgba(16,185,129,0.06)]">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('verification');
+              setEventStatusFilter('approved');
+            }}
+            className="text-left bg-white rounded-2xl p-5 border border-emerald-100 hover:border-emerald-400 shadow-[0_4px_16px_-2px_rgba(16,185,129,0.06)] transition group"
+          >
             <div className="flex items-center justify-between text-slate-500 mb-2">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Event Aktif Publik</span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
-            <div className="text-3xl font-extrabold text-emerald-800 font-display">{totalApproved}</div>
-            <p className="text-[11px] text-slate-400 mt-1">Event tayang dan dapat didaftar mahasiswa</p>
-          </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-3xl font-extrabold text-emerald-800 font-display">{totalApproved}</span>
+              <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
+                {rejectedEvents.length} Ditolak
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Sudah disetujui tayang &bull; klik untuk filter</p>
+          </button>
 
-          <div className="bg-white rounded-2xl p-5 border border-[#7048E8]/10 shadow-[0_4px_16px_-2px_rgba(112,72,232,0.06)]">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('users');
+              setUserRoleFilter('mahasiswa');
+            }}
+            className="text-left bg-white rounded-2xl p-5 border border-[#7048E8]/10 hover:border-[#7048E8]/40 shadow-[0_4px_16px_-2px_rgba(112,72,232,0.06)] transition group"
+          >
             <div className="flex items-center justify-between text-slate-500 mb-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#7048E8]">Mahasiswa Terdaftar</span>
-              <div className="w-8 h-8 rounded-xl bg-[#F1EDFF] text-[#7048E8] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[#F1EDFF] text-[#7048E8] flex items-center justify-center group-hover:scale-105 transition">
                 <Users className="w-4 h-4" />
               </div>
             </div>
             <div className="text-3xl font-extrabold text-slate-900 font-display">{totalStudents}</div>
             <p className="text-[11px] text-slate-400 mt-1">Akun mahasiswa aktif di portal</p>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl p-5 border border-[#4169E1]/20 shadow-[0_4px_16px_-2px_rgba(65,105,225,0.06)]">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('users');
+              setUserRoleFilter('panitia');
+            }}
+            className="text-left bg-white rounded-2xl p-5 border border-[#4169E1]/20 hover:border-[#4169E1]/50 shadow-[0_4px_16px_-2px_rgba(65,105,225,0.06)] transition group"
+          >
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#4169E1]">Panitia & Ormawa</span>
-              <div className="w-8 h-8 rounded-xl bg-[#EBF1FF] text-[#4169E1] flex items-center justify-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#4169E1]">Panitia &amp; Ormawa</span>
+              <div className="w-8 h-8 rounded-xl bg-[#EBF1FF] text-[#4169E1] flex items-center justify-center group-hover:scale-105 transition">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             </div>
             <div className="text-3xl font-extrabold text-slate-900 font-display">{totalOrganizers}</div>
             <p className="text-[11px] text-slate-400 mt-1">Organisasi kemahasiswaan terdaftar</p>
-          </div>
+          </button>
         </div>
 
         <div className="grid grid-cols-3 sm:inline-flex rounded-2xl bg-white p-1.5 border border-[#7048E8]/10 shadow-xs mb-6 w-full sm:w-auto gap-1">
@@ -233,7 +292,7 @@ export const AdminDashboardScreen = () => {
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden xs:inline" />
-            <span>Verifikasi ({pendingEvents.length})</span>
+            <span>Daftar Event ({events.length})</span>
           </button>
 
           <button
@@ -259,42 +318,123 @@ export const AdminDashboardScreen = () => {
 
         {activeTab === 'verification' && (
           <div className="bg-white rounded-3xl border border-[#7048E8]/10 shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-base text-slate-900 font-display">Antrian Pengajuan Verifikasi Event</h3>
-                <p className="text-xs text-slate-500">
-                  Tinjau keabsahan berkas, kuota, tanggal pelaksanaan, dan penanggung jawab sebelum tayang.
-                </p>
+            <div className="p-5 border-b border-slate-100 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 font-display">
+                    Monitoring &amp; Status Persetujuan Event Kampus
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Pantau event yang sudah disetujui tayang, masih menunggu persetujuan admin, atau ditolak untuk revisi.
+                  </p>
+                </div>
+
+                <div className="relative w-full md:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={eventSearchQuery}
+                    onChange={(e) => setEventSearchQuery(e.target.value)}
+                    placeholder="Cari nama event atau panitia..."
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#4930A8]"
+                  />
+                </div>
               </div>
-              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-3 py-1 rounded-full">
-                {pendingEvents.length} Menunggu Keputusan
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEventStatusFilter('all')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    eventStatusFilter === 'all'
+                      ? 'bg-[#4930A8] text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  Semua ({events.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventStatusFilter('approved')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    eventStatusFilter === 'approved'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Sudah Disetujui ({approvedEvents.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventStatusFilter('pending')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    eventStatusFilter === 'pending'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Belum Disetujui Admin ({pendingEvents.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventStatusFilter('rejected')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    eventStatusFilter === 'rejected'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                  }`}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Ditolak Admin ({rejectedEvents.length})</span>
+                </button>
+              </div>
             </div>
 
-            {pendingEvents.length === 0 ? (
+            {filteredAdminEvents.length === 0 ? (
               <div className="p-12 text-center text-slate-500">
-                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2" />
-                <p className="text-sm font-bold text-slate-800">Seluruh Pengajuan Telah Ditinjau!</p>
-                <p className="text-xs text-slate-400 mt-0.5">Tidak ada antrian verifikasi event saat ini.</p>
+                <CheckCircle2 className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                <p className="text-sm font-bold text-slate-800">Tidak Ada Event pada Kategori Status Ini</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Pilih filter status lain atau ubah kata kunci pencarian.
+                </p>
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {pendingEvents.map((event) => (
+                {filteredAdminEvents.map((event) => (
                   <div
                     key={event.id}
-                    className="p-5 sm:p-6 hover:bg-[#F8F9FF]/60 transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6"
+                    className="p-5 sm:p-6 hover:bg-[#F8F9FF]/60 transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5"
                   >
-                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                    <div className="flex items-start gap-4 flex-1 min-w-0 w-full">
                       <div className="w-20 h-20 sm:w-28 sm:h-20 rounded-2xl overflow-hidden bg-slate-900 shrink-0">
                         <img src={event.posterUrl} alt={event.title} className="w-full h-full object-cover" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F1EDFF] text-[#7048E8]">
-                          {event.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F1EDFF] text-[#7048E8]">
+                            {event.category}
+                          </span>
+                          {(event.status === 'approved' || event.status === 'completed') && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              <CheckCircle2 className="w-3 h-3" /> Sudah Disetujui
+                            </span>
+                          )}
+                          {event.status === 'pending' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                              <Clock className="w-3 h-3" /> Belum Disetujui Admin
+                            </span>
+                          )}
+                          {event.status === 'rejected' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                              <XCircle className="w-3 h-3" /> Ditolak Admin
+                            </span>
+                          )}
+                        </div>
                         <h4 className="font-bold text-base text-slate-900 font-display mt-1">{event.title}</h4>
                         <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{event.tagline || event.description}</p>
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-2">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500 mt-2">
                           <span>
                             Penyelenggara: <strong>{event.organizerName}</strong>
                           </span>
@@ -303,17 +443,53 @@ export const AdminDashboardScreen = () => {
                             Jadwal: {event.startDate} ({event.startTime} WIB)
                           </span>
                           <span>•</span>
-                          <span>Kuota: {event.quota} Mahasiswa</span>
+                          <span>
+                            Peserta: <strong>{event.registeredCount}</strong> / {event.quota}
+                          </span>
                         </div>
+                        {event.adminNotes && (
+                          <div
+                            className={`mt-2.5 px-3 py-2 rounded-xl text-[11px] border ${
+                              event.status === 'rejected'
+                                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                                : 'bg-slate-50 border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            <strong>Catatan Admin:</strong> {event.adminNotes}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 w-full lg:w-auto shrink-0 justify-end">
+                    <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0 justify-end">
+                      {(event.status === 'approved' || event.status === 'completed') && (
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('detail', event.id)}
+                          className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                        >
+                          Lihat Publik
+                        </button>
+                      )}
                       <button
-                        onClick={() => setSelectedEventForReview(event)}
-                        className="px-4 py-2.5 rounded-xl bg-[#4930A8] hover:bg-[#382487] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+                        type="button"
+                        onClick={() => openReviewModal(event)}
+                        className={`px-4 py-2.5 rounded-xl text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${
+                          event.status === 'pending'
+                            ? 'bg-[#4930A8] hover:bg-[#382487]'
+                            : event.status === 'rejected'
+                            ? 'bg-rose-600 hover:bg-rose-700'
+                            : 'bg-slate-700 hover:bg-slate-800'
+                        }`}
                       >
-                        <ShieldCheck className="w-4 h-4" /> Tinjau & Ambil Keputusan
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>
+                          {event.status === 'pending'
+                            ? 'Tinjau & Putuskan'
+                            : event.status === 'rejected'
+                            ? 'Tinjau Ulang'
+                            : 'Ubah Keputusan'}
+                        </span>
                       </button>
                     </div>
                   </div>

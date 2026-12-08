@@ -103,37 +103,21 @@ export const AppProvider = ({ children }) => {
   const login = async (email, password, role) => {
     try {
       const result = await api.login(email, password, role);
-      if (result.needsActivation) {
-        showToast(
-          result.message || 'Akun siap diaktifkan. Ulangi kata sandi Anda di bawah untuk melanjutkan.',
-          'info'
-        );
-        return {
-          success: false,
-          needsActivation: true,
-          role: result.role,
-          username: result.username,
-          email: result.email,
-        };
-      }
       setApiToken(result.token);
       setCurrentUserState(result.user);
       await refreshBootstrap();
-      showToast(`Selamat datang kembali, ${result.user.name}!`, 'success');
+      showToast(
+        result.activated
+          ? `Akun diaktifkan! Selamat datang, ${result.user.name}.`
+          : `Selamat datang kembali, ${result.user.name}!`,
+        'success'
+      );
       return { success: true, user: result.user };
     } catch (err) {
-      if (err.data?.needsActivation) {
-        showToast('Akun siap diaktifkan. Ulangi kata sandi Anda di bawah untuk melanjutkan.', 'info');
-      } else {
-        showToast(err.message || 'Gagal masuk ke akun.', 'error');
-      }
+      showToast(err.message || 'Gagal masuk ke akun.', 'error');
       return {
         success: false,
         message: err.message,
-        needsActivation: Boolean(err.data?.needsActivation),
-        role: err.data?.role,
-        username: err.data?.username,
-        email: err.data?.email,
       };
     }
   };

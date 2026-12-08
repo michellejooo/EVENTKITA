@@ -10,11 +10,9 @@ import {
   Phone,
   BookOpen,
   ArrowRight,
-  CheckCircle2,
   AtSign,
   Eye,
   EyeOff,
-  KeyRound,
   ShieldCheck,
 } from 'lucide-react';
 
@@ -22,8 +20,6 @@ export const AuthScreen = () => {
   const {
     login,
     registerAccount,
-    claimAdminAccount,
-    claimPanitiaAccount,
     navigateTo,
     authStatus,
     preferredAuthRole,
@@ -42,10 +38,6 @@ export const AuthScreen = () => {
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
-
-  // Inline first-run activation confirmation when an unclaimed account is entered
-  const [activationTarget, setActivationTarget] = useState(null);
-  const [activationConfirm, setActivationConfirm] = useState('');
 
   // Register form state (for new Mahasiswa / Panitia accounts)
   const [name, setName] = useState('');
@@ -109,54 +101,10 @@ export const AuthScreen = () => {
     setIsSubmitting(false);
 
     if (res.success && res.user) {
-      setActivationTarget(null);
-      setActivationConfirm('');
       if (res.user.role === 'admin') navigateTo('admin-dashboard');
       else if (res.user.role === 'panitia') navigateTo('panitia-dashboard');
       else navigateTo('explore');
-    } else if (res.needsActivation) {
-      if (loginPassword.length < 6) {
-        setErrors({ loginPassword: 'Untuk aktivasi awal akun ini, kata sandi minimal 6 karakter.' });
-        return;
-      }
-      setActivationTarget({
-        role: res.role,
-        username: res.username || loginIdentifier.trim(),
-        email: res.email,
-      });
-      setActivationConfirm('');
     }
-  };
-
-  const handleConfirmActivation = async (e) => {
-    e.preventDefault();
-    if (!activationTarget) return;
-    if (activationConfirm !== loginPassword) {
-      setErrors({ activationConfirm: 'Konfirmasi kata sandi tidak cocok.' });
-      return;
-    }
-
-    setErrors({});
-    setIsSubmitting(true);
-    if (activationTarget.role === 'admin') {
-      await claimAdminAccount({
-        email: activationTarget.email,
-        password: loginPassword,
-      });
-    } else if (activationTarget.role === 'panitia' && activationTarget.username === 'panitiaevent') {
-      await claimPanitiaAccount({
-        username: activationTarget.username,
-        password: loginPassword,
-      });
-    } else {
-      await registerAccount({
-        email: activationTarget.email,
-        username: activationTarget.username,
-        password: loginPassword,
-        role: activationTarget.role === 'panitia' ? 'panitia' : 'mahasiswa',
-      });
-    }
-    setIsSubmitting(false);
   };
 
   const handleRegisterSubmit = async (e) => {
@@ -207,7 +155,6 @@ export const AuthScreen = () => {
               type="button"
               onClick={() => {
                 setIsRegister(false);
-                setActivationTarget(null);
                 setErrors({});
               }}
               className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
@@ -220,7 +167,6 @@ export const AuthScreen = () => {
               type="button"
               onClick={() => {
                 setIsRegister(true);
-                setActivationTarget(null);
                 setErrors({});
               }}
               className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
@@ -243,7 +189,6 @@ export const AuthScreen = () => {
                     type="button"
                     onClick={() => {
                       setLoginRole('mahasiswa');
-                      setActivationTarget(null);
                       setErrors({});
                     }}
                     className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
@@ -259,7 +204,6 @@ export const AuthScreen = () => {
                     type="button"
                     onClick={() => {
                       setLoginRole('panitia');
-                      setActivationTarget(null);
                       setErrors({});
                     }}
                     className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
@@ -275,7 +219,6 @@ export const AuthScreen = () => {
                     type="button"
                     onClick={() => {
                       setLoginRole('admin');
-                      setActivationTarget(null);
                       setErrors({});
                     }}
                     className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
@@ -300,10 +243,7 @@ export const AuthScreen = () => {
                     <input
                       type="text"
                       value={loginIdentifier}
-                      onChange={(e) => {
-                        setLoginIdentifier(e.target.value);
-                        if (activationTarget) setActivationTarget(null);
-                      }}
+                      onChange={(e) => setLoginIdentifier(e.target.value)}
                       placeholder={
                         loginRole === 'admin'
                           ? 'Username atau email admin'
@@ -329,10 +269,7 @@ export const AuthScreen = () => {
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       value={loginPassword}
-                      onChange={(e) => {
-                        setLoginPassword(e.target.value);
-                        if (activationTarget) setActivationTarget(null);
-                      }}
+                      onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
                       autoComplete="current-password"
                       className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
@@ -351,64 +288,15 @@ export const AuthScreen = () => {
                   )}
                 </div>
 
-                {!activationTarget && (
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full mt-2 py-3 px-4 rounded-xl bg-[#7048E8] hover:bg-[#4930A8] disabled:opacity-60 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-md shadow-[#7048E8]/20"
-                  >
-                    <span>{isSubmitting ? 'Memverifikasi...' : 'Masuk'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-              </form>
-
-              {/* Inline 1-step confirmation if user enters an unclaimed account */}
-              {activationTarget && (
-                <form
-                  onSubmit={handleConfirmActivation}
-                  className="p-4 rounded-2xl bg-[#F1EDFF]/70 border border-[#7048E8]/25 space-y-3"
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full mt-2 py-3 px-4 rounded-xl bg-[#7048E8] hover:bg-[#4930A8] disabled:opacity-60 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-md shadow-[#7048E8]/20"
                 >
-                  <div className="flex items-start gap-2 text-xs text-[#4930A8]">
-                    <KeyRound className="w-4 h-4 shrink-0 mt-0.5" />
-                    <p>
-                      Akun <strong>{activationTarget.username}</strong> belum diaktifkan. Ulangi password di bawah untuk menyimpan password dan langsung masuk.
-                    </p>
-                  </div>
-                  <div>
-                    <input
-                      type={showLoginPassword ? 'text' : 'password'}
-                      value={activationConfirm}
-                      onChange={(e) => setActivationConfirm(e.target.value)}
-                      placeholder="Konfirmasi ulang password"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#7048E8]/30 bg-white focus:outline-none focus:border-[#7048E8] text-sm"
-                    />
-                    {errors.activationConfirm && (
-                      <p className="text-xs text-rose-500 mt-1">{errors.activationConfirm}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivationTarget(null);
-                        setActivationConfirm('');
-                      }}
-                      className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#7048E8] hover:bg-[#4930A8] disabled:opacity-60 text-white text-xs font-bold transition flex items-center justify-center gap-1.5"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isSubmitting ? 'Mengaktifkan...' : 'Aktifkan & Masuk'}</span>
-                    </button>
-                  </div>
-                </form>
-              )}
+                  <span>{isSubmitting ? 'Memverifikasi...' : 'Masuk'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
             </div>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">

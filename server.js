@@ -161,21 +161,40 @@ app.post('/api/auth/login', (req, res) => {
     if (!verifyEnvMahasiswaPasscode(password)) {
       return res.status(401).json({ error: 'Kata sandi Mahasiswa tidak sesuai.' });
     }
-  } else {
-    if (!userRow.password_hash) {
-      return res.status(200).json({
-        message:
-          userRow.role === 'admin'
-            ? 'Akun Admin belum diaktifkan. Silakan konfirmasi ulang kata sandi Admin terlebih dahulu.'
-            : userRow.role === 'panitia'
-            ? 'Akun Panitia belum diaktifkan. Silakan konfirmasi ulang kata sandi akun Panitia terlebih dahulu.'
-            : 'Akun ini belum diaktifkan. Silakan konfirmasi ulang kata sandi Anda.',
-        needsActivation: true,
-        role: userRow.role,
-        username: userRow.username || undefined,
-        email: userRow.email,
-      });
+  } else if (!userRow.password_hash) {
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Kata sandi awal minimal 6 karakter.' });
     }
+    const passwordHash = hashPassword(password);
+    let claimedNow = false;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const claimRes = db
+        .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash IS NULL')
+        .run(passwordHash, userRow.id);
+      if (claimRes.changes > 0) {
+        db.exec('COMMIT');
+        claimedNow = true;
+      } else {
+        db.exec('ROLLBACK');
+      }
+    } catch (err) {
+      db.exec('ROLLBACK');
+      return res.status(500).json({ error: 'Gagal menyimpan aktivasi akun.' });
+    }
+
+    if (!claimedNow) {
+      const refreshedRow = getUserById(userRow.id);
+      if (!refreshedRow?.password_hash || !verifyPassword(password, refreshedRow.password_hash)) {
+        return res.status(401).json({ error: 'Kata sandi salah. Silakan periksa kembali.' });
+      }
+    }
+
+    const activeRow = getUserById(userRow.id);
+    const safeUser = sanitizeUser(activeRow);
+    const token = signToken(safeUser);
+    return res.json({ token, user: safeUser, activated: claimedNow });
+  } else {
     if (!verifyPassword(password, userRow.password_hash)) {
       return res.status(401).json({ error: 'Kata sandi salah. Silakan periksa kembali.' });
     }

@@ -40,10 +40,10 @@ export const Navbar = () => {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#7048E8]/10 shadow-[0_2px_12px_rgba(73,48,168,0.03)]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-2 h-16 sm:h-20">
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-3 h-16 sm:h-20">
           {/* Logo & Brand Identity */}
-          <div className="flex items-center gap-3 xl:gap-5 min-w-0 flex-1">
+          <div className="flex items-center gap-3 2xl:gap-5 min-w-0 flex-1 overflow-hidden">
             <button
               onClick={() => {
                 if (currentRole === 'admin') navigateTo('admin-dashboard');
@@ -61,14 +61,14 @@ export const Navbar = () => {
                     EVENT<span className="text-[#7048E8]">.KITA</span>
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-500 font-medium tracking-wider uppercase -mt-0.5 hidden xl:block whitespace-nowrap">
+                <p className="text-[10px] text-slate-500 font-medium tracking-wider uppercase -mt-0.5 hidden 2xl:block whitespace-nowrap">
                   Discover. Join. Experience.
                 </p>
               </div>
             </button>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-1 ml-1 xl:ml-3 min-w-0">
+            <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 ml-1 2xl:ml-2 min-w-0">
               {currentRole === 'mahasiswa' && (
                 <>
                   <button
@@ -118,7 +118,7 @@ export const Navbar = () => {
                 <>
                   <button
                     onClick={() => navigateTo('panitia-dashboard')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'panitia-dashboard'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -128,7 +128,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('manage-event')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'manage-event'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -138,7 +138,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('proposals')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'proposals'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -148,7 +148,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('participants')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'participants'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -158,7 +158,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('documentation')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'documentation'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -168,7 +168,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('reports')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'reports'
                         ? 'bg-[#EBF1FF] text-[#4169E1]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -183,7 +183,7 @@ export const Navbar = () => {
                 <>
                   <button
                     onClick={() => navigateTo('admin-dashboard')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'admin-dashboard'
                         ? 'bg-[#EDE9FE] text-[#4930A8]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -193,7 +193,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('admin-dashboard')}
-                    className="flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0" /> Verifikasi Event
                     {pendingCount > 0 && (
@@ -204,7 +204,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('proposals')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'proposals'
                         ? 'bg-[#EDE9FE] text-[#4930A8]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -219,7 +219,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('reports')}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold transition whitespace-nowrap shrink-0 ${
                       activeScreen === 'reports'
                         ? 'bg-[#EDE9FE] text-[#4930A8]'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -229,7 +229,7 @@ export const Navbar = () => {
                   </button>
                   <button
                     onClick={() => navigateTo('explore')}
-                    className="flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-[13px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded-xl text-[12.5px] 2xl:text-[13px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
                   >
                     <Compass className="w-4 h-4 shrink-0" /> Publik
                   </button>
@@ -239,7 +239,7 @@ export const Navbar = () => {
           </div>
 
           {/* Right Header Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 pl-1">
             {/* Notifications Bell */}
             <div className="relative">
               <button
@@ -367,7 +367,7 @@ export const Navbar = () => {
             {/* Mobile Menu Hamburger */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0"
+              className="xl:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0"
               aria-label="Menu"
             >
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -378,7 +378,7 @@ export const Navbar = () => {
 
       {/* Mobile Drawer Navigation */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-6 space-y-2 max-h-[calc(100vh-4rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-200">
+        <div className="xl:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-6 space-y-2 max-h-[calc(100vh-4rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-200">
           {currentUser && (
             <div className="py-2 border-b border-slate-100 flex items-center justify-between">
               <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Peran Aktif:</span>
