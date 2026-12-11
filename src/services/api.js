@@ -1,7 +1,31 @@
-let authToken = null;
+const TOKEN_STORAGE_KEY = 'eventkita_auth_token';
+
+function readStoredToken() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(TOKEN_STORAGE_KEY) || null;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+let authToken = readStoredToken();
 
 export function setApiToken(token) {
   authToken = token || null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (authToken) {
+        window.localStorage.setItem(TOKEN_STORAGE_KEY, authToken);
+      } else {
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
 }
 
 export function getApiToken() {

@@ -28,6 +28,7 @@ export const Navbar = () => {
     logout,
     events,
     proposals,
+    registrations,
   } = useApp();
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -37,6 +38,17 @@ export const Navbar = () => {
   const pendingCount = events.filter((e) => e.status === 'pending').length;
   const pendingProposalCount = proposals.filter((p) => p.status === 'submitted').length;
   const currentRole = currentUser?.role || 'mahasiswa';
+
+  const sortedRegistrations = [...registrations].sort(
+    (a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()
+  );
+
+  const notificationCount =
+    currentRole === 'panitia'
+      ? sortedRegistrations.length
+      : currentRole === 'admin'
+      ? pendingCount + pendingProposalCount
+      : sortedRegistrations.length;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#7048E8]/10 shadow-[0_2px_12px_rgba(73,48,168,0.03)]">
@@ -248,26 +260,139 @@ export const Navbar = () => {
                 aria-label="Notifikasi"
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#7048E8]" />
+                {notificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#7048E8] text-white text-[9px] font-bold flex items-center justify-center">
+                    {notificationCount > 99 ? '99+' : notificationCount}
+                  </span>
+                )}
               </button>
 
               {isNotificationsOpen && (
                 <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] max-w-xs sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-100 p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-900 font-display">Pemberitahuan</span>
-                    <span className="text-[10px] text-[#7048E8] font-semibold">Tandai Dibaca</span>
+                    <span className="text-xs font-bold text-slate-900 font-display">
+                      {currentRole === 'panitia'
+                        ? 'Pendaftaran Mahasiswa'
+                        : currentRole === 'admin'
+                        ? 'Antrian Persetujuan'
+                        : 'Pemberitahuan'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNotificationsOpen(false);
+                        if (currentRole === 'panitia') navigateTo('participants');
+                        else if (currentRole === 'admin') navigateTo('admin-dashboard');
+                        else if (currentUser) navigateTo('my-events');
+                      }}
+                      className="text-[10px] text-[#7048E8] font-semibold hover:underline"
+                    >
+                      Lihat Semua
+                    </button>
                   </div>
-                  <div className="space-y-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-[#F8F9FF] border border-[#7048E8]/10">
-                      <p className="font-semibold text-slate-900">Event Disetujui: Nusantara AI Summit</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Pendaftaran telah dibuka untuk seluruh mahasiswa.</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">10 menit yang lalu</span>
-                    </div>
-                    <div className="p-2.5 rounded-xl hover:bg-slate-50 transition">
-                      <p className="font-semibold text-slate-800">Tiket E-Pass Siap Digunakan</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Tunjukkan QR Code saat presensi di aula.</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">1 jam yang lalu</span>
-                    </div>
+
+                  <div className="space-y-2 text-xs max-h-72 overflow-y-auto">
+                    {currentRole === 'panitia' ? (
+                      sortedRegistrations.length === 0 ? (
+                        <p className="text-slate-500 text-center py-4">Belum ada mahasiswa yang mendaftar.</p>
+                      ) : (
+                        sortedRegistrations.slice(0, 5).map((reg) => (
+                          <button
+                            key={reg.id}
+                            type="button"
+                            onClick={() => {
+                              navigateTo('participants', reg.eventId);
+                              setIsNotificationsOpen(false);
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-[#F8F9FF] hover:bg-[#EBF1FF] border border-[#7048E8]/10 transition"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-900 truncate">{reg.userName}</span>
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                  reg.checkedIn
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-amber-100 text-amber-700'
+                                }`}
+                              >
+                                {reg.checkedIn ? 'Hadir' : 'Terdaftar'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-1">
+                              Event: <strong>{reg.eventTitle}</strong>
+                            </p>
+                            <span className="text-[10px] text-slate-400 mt-1 block">
+                              Tiket {reg.ticketCode} • {reg.userNim || reg.userEmail}
+                            </span>
+                          </button>
+                        ))
+                      )
+                    ) : currentRole === 'admin' ? (
+                      pendingCount + pendingProposalCount === 0 ? (
+                        <p className="text-slate-500 text-center py-4">Semua pengajuan sudah ditinjau.</p>
+                      ) : (
+                        <>
+                          {events
+                            .filter((e) => e.status === 'pending')
+                            .slice(0, 3)
+                            .map((ev) => (
+                              <button
+                                key={ev.id}
+                                type="button"
+                                onClick={() => {
+                                  navigateTo('admin-dashboard');
+                                  setIsNotificationsOpen(false);
+                                }}
+                                className="w-full text-left p-2.5 rounded-xl bg-amber-50/70 hover:bg-amber-50 border border-amber-200/70 transition"
+                              >
+                                <p className="font-semibold text-slate-900">Event Menunggu: {ev.title}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">{ev.organizerName}</p>
+                              </button>
+                            ))}
+                          {proposals
+                            .filter((p) => p.status === 'submitted')
+                            .slice(0, 3)
+                            .map((prop) => (
+                              <button
+                                key={prop.id}
+                                type="button"
+                                onClick={() => {
+                                  navigateTo('proposals');
+                                  setIsNotificationsOpen(false);
+                                }}
+                                className="w-full text-left p-2.5 rounded-xl bg-[#F8F9FF] hover:bg-[#F1EDFF] border border-[#7048E8]/10 transition"
+                              >
+                                <p className="font-semibold text-slate-900">Proposal: {prop.eventTitle}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Gedung: {prop.venueName}</p>
+                              </button>
+                            ))}
+                        </>
+                      )
+                    ) : sortedRegistrations.length > 0 ? (
+                      sortedRegistrations.slice(0, 4).map((reg) => (
+                        <button
+                          key={reg.id}
+                          type="button"
+                          onClick={() => {
+                            navigateTo('my-events');
+                            setIsNotificationsOpen(false);
+                          }}
+                          className="w-full text-left p-2.5 rounded-xl bg-[#F8F9FF] hover:bg-[#F1EDFF] border border-[#7048E8]/10 transition"
+                        >
+                          <p className="font-semibold text-slate-900 line-clamp-1">Tiket Aktif: {reg.eventTitle}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Kode {reg.ticketCode} • {reg.checkedIn ? 'Sudah Check-in' : 'Siap Scan di Lokasi'}
+                          </p>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="p-2.5 rounded-xl bg-[#F8F9FF] border border-[#7048E8]/10">
+                        <p className="font-semibold text-slate-900">Jelajahi Event Kampus Aktif</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {events.length} event kampus tersedia untuk didaftar.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

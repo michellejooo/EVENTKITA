@@ -37,6 +37,7 @@ export const AdminDashboardScreen = () => {
 
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
+  const [newUserUsername, setNewUserUsername] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState('mahasiswa');
@@ -113,6 +114,7 @@ export const AdminDashboardScreen = () => {
     const newUser = {
       id: `user-${Date.now()}`,
       name: newUserName,
+      username: newUserUsername.trim() || undefined,
       email: newUserEmail,
       password: newUserPassword,
       role: newUserRole,
@@ -126,6 +128,7 @@ export const AdminDashboardScreen = () => {
     addUserItem(newUser);
     setIsAddUserModalOpen(false);
     setNewUserName('');
+    setNewUserUsername('');
     setNewUserEmail('');
     setNewUserPassword('');
   };
@@ -557,7 +560,10 @@ export const AdminDashboardScreen = () => {
                           />
                           <div>
                             <span className="font-bold text-slate-900 block">{user.name}</span>
-                            <span className="text-[11px] text-slate-400">{user.email}</span>
+                            <span className="text-[11px] text-slate-400">
+                              {user.username ? `@${user.username} • ` : ''}
+                              {user.email}
+                            </span>
                           </div>
                         </div>
                       </td>
@@ -790,6 +796,17 @@ export const AdminDashboardScreen = () => {
                   placeholder="Nama Pengguna"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   required
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Username (Opsional)</label>
+                <input
+                  type="text"
+                  value={newUserUsername}
+                  onChange={(e) => setNewUserUsername(e.target.value)}
+                  placeholder="username_login"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
                 />
               </div>
 

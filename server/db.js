@@ -641,3 +641,11 @@ export function getUserByIdentifier(identifier) {
     .prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE')
     .get(identifier, identifier);
 }
+
+export function checkpointDb() {
+  try {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  } catch {
+    // Ignore checkpoint errors if busy
+  }
+}

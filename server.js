@@ -17,6 +17,7 @@ import {
   getUserById,
   getUserByEmail,
   getUserByIdentifier,
+  checkpointDb,
 } from './server/db.js';
 import {
   hashPassword,
@@ -191,6 +192,7 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     const activeRow = getUserById(userRow.id);
+    checkpointDb();
     const safeUser = sanitizeUser(activeRow);
     const token = signToken(safeUser);
     return res.json({ token, user: safeUser, activated: claimedNow });
@@ -206,7 +208,19 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/register', (req, res) => {
-  const { name, username, email, password, role, nim, organization, faculty, phone, avatar } = req.body || {};
+  const {
+    name,
+    username,
+    email,
+    password,
+    role,
+    nim,
+    organization,
+    faculty,
+    phone,
+    avatar,
+    adminAuthCode,
+  } = req.body || {};
 
   if (!email || typeof email !== 'string' || !email.includes('@')) {
     return res.status(400).json({ error: 'Format email kampus tidak valid.' });
@@ -221,28 +235,67 @@ app.post('/api/auth/register', (req, res) => {
       ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
       : null;
 
-  const targetRole = role === 'panitia' ? 'panitia' : role === 'mahasiswa' ? 'mahasiswa' : null;
+  const targetRole =
+    role === 'admin'
+      ? 'admin'
+      : role === 'panitia'
+      ? 'panitia'
+      : role === 'mahasiswa'
+      ? 'mahasiswa'
+      : null;
   if (!targetRole) {
-    return res.status(400).json({ error: 'Registrasi publik hanya tersedia untuk peran Mahasiswa atau Panitia.' });
+    return res.status(400).json({ error: 'Peran pendaftaran tidak valid.' });
+  }
+
+  if (targetRole === 'admin') {
+    const envAdminSet = hasEnvAdminPasscode();
+    const existingClaimedAdmin = db
+      .prepare("SELECT id, password_hash FROM users WHERE role = 'admin' AND password_hash IS NOT NULL")
+      .all();
+
+    if (envAdminSet) {
+      if (!verifyEnvAdminPasscode(adminAuthCode)) {
+        return res.status(401).json({
+          error: 'Kode otorisasi Admin tidak sesuai untuk mendaftarkan akun Admin baru.',
+        });
+      }
+    } else if (existingClaimedAdmin.length > 0) {
+      const codeInput = typeof adminAuthCode === 'string' ? adminAuthCode : '';
+      const authorizedByExistingAdmin =
+        codeInput.length > 0 &&
+        existingClaimedAdmin.some((adm) => verifyPassword(codeInput, adm.password_hash));
+      if (!authorizedByExistingAdmin) {
+        return res.status(401).json({
+          error:
+            'Sudah ada Admin aktif. Masukkan password Admin aktif pada kolom Kode Otorisasi Admin, atau tambahkan lewat Panel Admin.',
+        });
+      }
+    }
   }
 
   const existing = getUserByEmail(cleanEmail) || (cleanUsername ? getUserByIdentifier(cleanUsername) : null);
   if (existing) {
-    // Allow one-time activation of an unclaimed seeded non-admin profile
-    if (existing.role !== 'admin' && !existing.password_hash) {
+    // Allow one-time activation of an unclaimed seeded profile matching the target role
+    if (!existing.password_hash && existing.role === targetRole) {
       const passwordHash = hashPassword(password);
       const result = db
         .prepare(
           `UPDATE users
            SET password_hash = ?,
+               username = COALESCE(NULLIF(?, ''), username),
                name = COALESCE(NULLIF(?, ''), name),
+               nim = COALESCE(NULLIF(?, ''), nim),
+               organization = COALESCE(NULLIF(?, ''), organization),
                faculty = COALESCE(NULLIF(?, ''), faculty),
                phone = COALESCE(NULLIF(?, ''), phone)
            WHERE id = ? AND password_hash IS NULL`
         )
         .run(
           passwordHash,
+          cleanUsername || '',
           typeof name === 'string' ? name.trim() : '',
+          targetRole === 'mahasiswa' && typeof nim === 'string' ? nim.trim() : '',
+          targetRole === 'panitia' && typeof organization === 'string' ? organization.trim() : '',
           typeof faculty === 'string' ? faculty.trim() : '',
           typeof phone === 'string' ? phone.trim() : '',
           existing.id
@@ -252,6 +305,7 @@ app.post('/api/auth/register', (req, res) => {
         return res.status(409).json({ error: 'Akun dengan email/username ini sudah terdaftar.' });
       }
 
+      checkpointDb();
       const updatedRow = getUserById(existing.id);
       const safeUser = sanitizeUser(updatedRow);
       return res.status(201).json({ token: signToken(safeUser), user: safeUser });
@@ -273,21 +327,35 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(400).json({ error: 'URL avatar tidak valid.' });
   }
 
+  const baseUsername = cleanUsername || cleanEmail.split('@')[0];
+  const uniqueUsername = getUserByIdentifier(baseUsername)
+    ? `${baseUsername}_${Date.now().toString().slice(-4)}`
+    : baseUsername;
+
   const newUser = {
     id: `user-${Date.now()}`,
-    username: cleanUsername || cleanEmail.split('@')[0],
+    username: uniqueUsername,
     name: name.trim(),
     email: cleanEmail,
     passwordHash: hashPassword(password),
     role: targetRole,
     nim: targetRole === 'mahasiswa' ? String(nim).trim() : null,
-    organization: targetRole === 'panitia' ? String(organization).trim() : null,
-    faculty: faculty ? String(faculty).trim() : 'Fakultas Ilmu Komputer',
+    organization:
+      targetRole === 'panitia'
+        ? String(organization).trim()
+        : targetRole === 'admin'
+        ? typeof organization === 'string' && organization.trim()
+          ? organization.trim()
+          : 'Biro Kemahasiswaan & Alumni (BIMA)'
+        : null,
+    faculty: faculty ? String(faculty).trim() : targetRole === 'admin' ? 'Universitas' : 'Fakultas Ilmu Komputer',
     avatar:
       avatar ||
       (targetRole === 'mahasiswa'
         ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'
-        : 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80'),
+        : targetRole === 'panitia'
+        ? 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80'
+        : 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&q=80'),
     phone: phone ? String(phone).trim() : null,
     status: 'active',
     createdAt: new Date().toISOString(),
@@ -312,6 +380,7 @@ app.post('/api/auth/register', (req, res) => {
     newUser.createdAt
   );
 
+  checkpointDb();
   const safeUser = sanitizeUser(getUserById(newUser.id));
   return res.status(201).json({ token: signToken(safeUser), user: safeUser });
 });
@@ -498,7 +567,10 @@ app.get('/api/bootstrap', optionalAuth, (req, res) => {
       .prepare(
         `SELECT r.* FROM registrations r
          INNER JOIN events e ON r.event_id = e.id
-         WHERE e.organizer_id = ? OR r.user_id = ? OR r.user_email = ?
+         WHERE e.organizer_id = ?
+            OR e.status IN ('approved', 'completed')
+            OR r.user_id = ?
+            OR r.user_email = ?
          ORDER BY r.registered_at DESC`
       )
       .all(user.id, user.id, user.email)
@@ -1234,6 +1306,7 @@ app.post('/api/registrations', requireAuth, (req, res) => {
 
     db.prepare('UPDATE events SET registered_count = registered_count + 1 WHERE id = ?').run(eventRow.id);
     db.exec('COMMIT');
+    checkpointDb();
 
     const createdReg = mapRegistrationRow(db.prepare('SELECT * FROM registrations WHERE id = ?').get(id));
     const updatedEvent = mapEventRow(db.prepare('SELECT * FROM events WHERE id = ?').get(eventRow.id));
@@ -1296,7 +1369,13 @@ app.post('/api/attendance/check-in', requireAuth, requireRole('panitia', 'admin'
   }
 
   const eventRow = db.prepare('SELECT * FROM events WHERE id = ?').get(regRow.event_id);
-  if (req.user.role !== 'admin' && eventRow && eventRow.organizer_id !== req.user.id) {
+  if (
+    req.user.role !== 'admin' &&
+    eventRow &&
+    eventRow.organizer_id !== req.user.id &&
+    eventRow.status !== 'approved' &&
+    eventRow.status !== 'completed'
+  ) {
     return res.status(401).json({
       status: 'invalid',
       message: 'Anda bukan panitia penyelenggara untuk tiket event ini.',
@@ -1316,6 +1395,7 @@ app.post('/api/attendance/check-in', requireAuth, requireRole('panitia', 'admin'
     checkInTime,
     regRow.id
   );
+  checkpointDb();
 
   const updatedReg = mapRegistrationRow(db.prepare('SELECT * FROM registrations WHERE id = ?').get(regRow.id));
   return res.json({
@@ -1332,7 +1412,13 @@ app.patch('/api/registrations/:id/attendance', requireAuth, requireRole('panitia
   }
 
   const eventRow = db.prepare('SELECT * FROM events WHERE id = ?').get(regRow.event_id);
-  if (req.user.role !== 'admin' && eventRow && eventRow.organizer_id !== req.user.id) {
+  if (
+    req.user.role !== 'admin' &&
+    eventRow &&
+    eventRow.organizer_id !== req.user.id &&
+    eventRow.status !== 'approved' &&
+    eventRow.status !== 'completed'
+  ) {
     return res.status(401).json({ error: 'Anda tidak memiliki izin mengubah presensi peserta ini.' });
   }
 
@@ -1343,6 +1429,7 @@ app.patch('/api/registrations/:id/attendance', requireAuth, requireRole('panitia
     checkedInAt,
     regRow.id
   );
+  checkpointDb();
 
   const updated = mapRegistrationRow(db.prepare('SELECT * FROM registrations WHERE id = ?').get(regRow.id));
   return res.json({ registration: updated });
@@ -1495,7 +1582,7 @@ app.patch('/api/reports/:id/status', requireAuth, requireRole('admin'), (req, re
 // Admin Governance Routes: Users, Categories, Reset
 // ---------------------------------------------------------------------------
 app.post('/api/users', requireAuth, requireRole('admin'), (req, res) => {
-  const { name, email, password, role, nim, organization, faculty, phone } = req.body || {};
+  const { name, username, email, password, role, nim, organization, faculty, phone } = req.body || {};
   if (!name?.trim() || !email?.trim() || !email.includes('@')) {
     return res.status(400).json({ error: 'Nama lengkap dan email kampus wajib diisi.' });
   }
@@ -1511,24 +1598,41 @@ app.post('/api/users', requireAuth, requireRole('admin'), (req, res) => {
     return res.status(409).json({ error: 'Email tersebut sudah terdaftar.' });
   }
 
+  const cleanUsername =
+    typeof username === 'string' && username.trim()
+      ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
+      : cleanEmail.split('@')[0];
+  const uniqueUsername = getUserByIdentifier(cleanUsername)
+    ? `${cleanUsername}_${Date.now().toString().slice(-4)}`
+    : cleanUsername;
+
   const id = `user-${Date.now()}`;
+  const defaultAvatar =
+    role === 'admin'
+      ? 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&q=80'
+      : role === 'panitia'
+      ? 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80'
+      : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80';
+
   db.prepare(
-    `INSERT INTO users (id, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+    `INSERT INTO users (id, username, name, email, password_hash, role, nim, organization, faculty, avatar, phone, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
   ).run(
     id,
+    uniqueUsername,
     name.trim(),
     cleanEmail,
     hashPassword(password),
     role,
     role === 'mahasiswa' ? nim || null : null,
-    role === 'panitia' ? organization || null : null,
+    role === 'panitia' ? organization || null : role === 'admin' ? 'Biro Kemahasiswaan & Alumni (BIMA)' : null,
     faculty || 'Universitas',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+    defaultAvatar,
     phone || null,
     new Date().toISOString()
   );
 
+  checkpointDb();
   return res.status(201).json({ user: sanitizeUser(getUserById(id)) });
 });
 
@@ -1552,6 +1656,7 @@ app.patch('/api/users/:id', requireAuth, requireRole('admin'), (req, res) => {
     nextRole,
     target.id
   );
+  checkpointDb();
 
   return res.json({ user: sanitizeUser(getUserById(target.id)) });
 });

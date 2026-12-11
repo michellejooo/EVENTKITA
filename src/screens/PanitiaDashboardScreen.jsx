@@ -14,11 +14,20 @@ import {
   Trash2,
   TrendingUp,
   Building2,
+  Bell,
+  ArrowRight,
 } from 'lucide-react';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 
 export const PanitiaDashboardScreen = () => {
-  const { events, registrations, currentUser, navigateTo, deleteEventItem } = useApp();
+  const {
+    events,
+    registrations,
+    currentUser,
+    navigateTo,
+    deleteEventItem,
+    toggleParticipantAttendance,
+  } = useApp();
 
   const [statusFilter, setStatusFilter] = useState('all');
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -30,6 +39,8 @@ export const PanitiaDashboardScreen = () => {
       if (currentUser?.id) {
         return (
           e.organizerId === currentUser.id ||
+          e.status === 'approved' ||
+          e.status === 'completed' ||
           e.organizerName.toLowerCase().includes('himpunan') ||
           e.organizerName.toLowerCase().includes('bem')
         );
@@ -42,11 +53,17 @@ export const PanitiaDashboardScreen = () => {
   const totalRegistrations = panitiaEvents.reduce((acc, ev) => acc + ev.registeredCount, 0);
   const pendingCount = panitiaEvents.filter((ev) => ev.status === 'pending').length;
 
-  const panitiaEventIds = new Set(panitiaEvents.map((e) => e.id));
-  const relevantRegistrations = registrations.filter((r) => panitiaEventIds.has(r.eventId));
+  const panitiaEventIds = useMemo(() => new Set(panitiaEvents.map((e) => e.id)), [panitiaEvents]);
+  const relevantRegistrations = useMemo(
+    () =>
+      registrations
+        .filter((r) => panitiaEventIds.has(r.eventId))
+        .sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()),
+    [registrations, panitiaEventIds]
+  );
   const attendedCount = relevantRegistrations.filter((r) => r.checkedIn).length;
   const attendanceRate =
-    relevantRegistrations.length > 0 ? Math.round((attendedCount / relevantRegistrations.length) * 100) : 84;
+    relevantRegistrations.length > 0 ? Math.round((attendedCount / relevantRegistrations.length) * 100) : 0;
 
   const filteredEvents = useMemo(() => {
     if (statusFilter === 'all') return panitiaEvents;
@@ -191,6 +208,107 @@ export const PanitiaDashboardScreen = () => {
             <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">{pendingCount}</div>
             <p className="text-[11px] text-slate-400 mt-1">Menunggu persetujuan Biro Kampus</p>
           </div>
+        </div>
+
+        {/* Recent Student Registrations & Attendance Notification Panel */}
+        <div className="bg-white rounded-3xl border border-[#4169E1]/15 shadow-sm overflow-hidden mb-8">
+          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#EBF1FF] text-[#4169E1] flex items-center justify-center shrink-0 mt-0.5">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-slate-900 font-display">
+                  Pendaftar &amp; Daftar Hadir Mahasiswa Terbaru ({relevantRegistrations.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Setiap mahasiswa yang mendaftar event otomatis masuk ke sini agar panitia langsung tahu event yang diikuti dan status kehadirannya.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('participants')}
+              className="px-3.5 py-2 rounded-xl bg-[#EBF1FF] hover:bg-[#dbe6ff] text-[#4169E1] text-xs font-bold transition flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap"
+            >
+              <span>Kelola Semua Daftar Hadir</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {relevantRegistrations.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              Belum ada mahasiswa yang mendaftar pada event Anda.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+              {relevantRegistrations.slice(0, 8).map((reg) => (
+                <div
+                  key={reg.id}
+                  className="p-4 sm:px-6 hover:bg-[#F8F9FF]/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#F1EDFF] text-[#7048E8]">
+                        {reg.ticketCode}
+                      </span>
+                      {reg.checkedIn ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="w-3 h-3" /> Sudah Hadir
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                          <Clock className="w-3 h-3" /> Terdaftar • Menunggu Hadir
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(reg.registeredAt).toLocaleString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-800">
+                      <strong className="text-slate-900">{reg.userName}</strong>
+                      {reg.userNim ? <span className="text-slate-500"> (NIM: {reg.userNim})</span> : null}
+                      <span className="text-slate-500"> mendaftar di </span>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('participants', reg.eventId)}
+                        className="font-bold text-[#4169E1] hover:underline text-left"
+                      >
+                        {reg.eventTitle}
+                      </button>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleParticipantAttendance(reg.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition whitespace-nowrap ${
+                        reg.checkedIn
+                          ? 'border border-slate-200 text-slate-600 hover:bg-slate-100'
+                          : 'bg-[#7048E8] hover:bg-[#4930A8] text-white shadow-2xs'
+                      }`}
+                    >
+                      {reg.checkedIn ? 'Batalkan Hadir' : 'Tandai Hadir'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('participants', reg.eventId)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition whitespace-nowrap"
+                    >
+                      Lihat Event
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-1">

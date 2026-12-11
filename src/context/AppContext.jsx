@@ -1,7 +1,35 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api, setApiToken } from '../services/api';
+import { api, setApiToken, getApiToken } from '../services/api';
 
 const AppContext = createContext(undefined);
+
+const SCREEN_STORAGE_KEY = 'eventkita_active_screen';
+const EVENT_STORAGE_KEY = 'eventkita_selected_event';
+
+function readStoredValue(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(key) || fallback;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return fallback;
+}
+
+function writeStoredValue(key, value) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (value) {
+        window.localStorage.setItem(key, value);
+      } else {
+        window.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export const AppProvider = ({ children }) => {
   const [currentUser, setCurrentUserState] = useState(null);
@@ -23,8 +51,8 @@ export const AppProvider = ({ children }) => {
   });
 
   const [isLoading, setIsLoading] = useState(true);
-  const [activeScreen, setActiveScreen] = useState('explore');
-  const [selectedEventId, setSelectedEventId] = useState('evt-2026-001');
+  const [activeScreen, setActiveScreen] = useState(() => readStoredValue(SCREEN_STORAGE_KEY, 'explore'));
+  const [selectedEventId, setSelectedEventId] = useState(() => readStoredValue(EVENT_STORAGE_KEY, 'evt-2026-001'));
   const [selectedEventForManagement] = useState(null);
   const [preferredAuthRole, setPreferredAuthRole] = useState('mahasiswa');
 
@@ -51,14 +79,30 @@ export const AppProvider = ({ children }) => {
     }
   }, [toast.show, hideToast]);
 
-  const refreshBootstrap = useCallback(async () => {
+  const refreshBootstrap = useCallback(async ({ silent = false } = {}) => {
     try {
       const [boot, status, venueRes] = await Promise.all([
         api.getBootstrap(),
         api.getAuthStatus(),
         api.getVenues(),
       ]);
+      if (!boot.user && getApiToken()) {
+        setApiToken(null);
+      }
       setCurrentUserState(boot.user || null);
+      if (boot.user) {
+        setActiveScreen((prev) => {
+          if (prev !== 'login') return prev;
+          const nextScreen =
+            boot.user.role === 'admin'
+              ? 'admin-dashboard'
+              : boot.user.role === 'panitia'
+              ? 'panitia-dashboard'
+              : 'explore';
+          writeStoredValue(SCREEN_STORAGE_KEY, nextScreen);
+          return nextScreen;
+        });
+      }
       setEvents(boot.events || []);
       setRegistrations(boot.registrations || []);
       setDocumentations(boot.documentations || []);
@@ -70,12 +114,16 @@ export const AppProvider = ({ children }) => {
       setUsers(boot.users || []);
       setAuthStatus(status);
       if (boot.events?.length > 0) {
-        setSelectedEventId((prev) =>
-          boot.events.some((e) => e.id === prev) ? prev : boot.events[0].id
-        );
+        setSelectedEventId((prev) => {
+          const resolved = boot.events.some((e) => e.id === prev) ? prev : boot.events[0].id;
+          writeStoredValue(EVENT_STORAGE_KEY, resolved);
+          return resolved;
+        });
       }
     } catch (err) {
-      showToast(err.message || 'Gagal memuat data dari server.', 'error');
+      if (!silent) {
+        showToast(err.message || 'Gagal memuat data dari server.', 'error');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -85,11 +133,37 @@ export const AppProvider = ({ children }) => {
     refreshBootstrap();
   }, [refreshBootstrap]);
 
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    const handleFocus = () => {
+      refreshBootstrap({ silent: true });
+    };
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(() => {
+      refreshBootstrap({ silent: true });
+    }, 10000);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
+  }, [currentUser, refreshBootstrap]);
+
   const navigateTo = (screen, eventId) => {
     if (eventId) {
       setSelectedEventId(eventId);
+      writeStoredValue(EVENT_STORAGE_KEY, eventId);
     }
     setActiveScreen(screen);
+    writeStoredValue(SCREEN_STORAGE_KEY, screen);
+    if (
+      currentUser &&
+      (screen === 'panitia-dashboard' ||
+        screen === 'participants' ||
+        screen === 'admin-dashboard' ||
+        screen === 'my-events')
+    ) {
+      refreshBootstrap({ silent: true });
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -129,7 +203,9 @@ export const AppProvider = ({ children }) => {
       setCurrentUserState(result.user);
       await refreshBootstrap();
       showToast(`Akun berhasil diaktifkan! Selamat datang, ${result.user.name}.`, 'success');
-      if (result.user.role === 'panitia') {
+      if (result.user.role === 'admin') {
+        navigateTo('admin-dashboard');
+      } else if (result.user.role === 'panitia') {
         navigateTo('panitia-dashboard');
       } else {
         navigateTo('explore');
@@ -174,9 +250,10 @@ export const AppProvider = ({ children }) => {
   const logout = async () => {
     setApiToken(null);
     setCurrentUserState(null);
-    await refreshBootstrap();
-    showToast('Anda telah keluar dari akun.', 'info');
+    writeStoredValue(SCREEN_STORAGE_KEY, 'login');
     setActiveScreen('login');
+    await refreshBootstrap({ silent: true });
+    showToast('Anda telah keluar dari akun.', 'info');
   };
 
   const switchRole = (role) => {

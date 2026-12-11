@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   QrCode,
@@ -24,10 +24,16 @@ export const ParticipantsScreen = () => {
   } = useApp();
 
   const [currentEventId, setCurrentEventId] = useState(
-    selectedEventId || (events[0] ? events[0].id : '')
+    selectedEventId || 'all'
   );
 
-  const [activeTab, setActiveTab] = useState('scanner');
+  useEffect(() => {
+    if (selectedEventId) {
+      setCurrentEventId(selectedEventId);
+    }
+  }, [selectedEventId]);
+
+  const [activeTab, setActiveTab] = useState('roster');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
@@ -37,11 +43,13 @@ export const ParticipantsScreen = () => {
     message: '',
   });
 
-  const selectedEvent = events.find((e) => e.id === currentEventId) || events[0];
+  const isAllEvents = currentEventId === 'all';
+  const selectedEvent = isAllEvents ? null : events.find((e) => e.id === currentEventId) || events[0];
 
   const eventRegistrations = useMemo(() => {
+    if (isAllEvents) return registrations;
     return registrations.filter((r) => r.eventId === currentEventId);
-  }, [registrations, currentEventId]);
+  }, [registrations, currentEventId, isAllEvents]);
 
   const totalRegistered = eventRegistrations.length;
   const totalPresent = eventRegistrations.filter((r) => r.checkedIn).length;
@@ -56,7 +64,8 @@ export const ParticipantsScreen = () => {
         const matchNim = r.userNim?.toLowerCase().includes(q);
         const matchCode = r.ticketCode.toLowerCase().includes(q);
         const matchEmail = r.userEmail.toLowerCase().includes(q);
-        if (!matchName && !matchNim && !matchCode && !matchEmail) return false;
+        const matchEvent = r.eventTitle?.toLowerCase().includes(q);
+        if (!matchName && !matchNim && !matchCode && !matchEmail && !matchEvent) return false;
       }
       if (filterStatus === 'present' && !r.checkedIn) return false;
       if (filterStatus === 'absent' && r.checkedIn) return false;
@@ -67,7 +76,7 @@ export const ParticipantsScreen = () => {
   const handleCheckInCode = async (codeToScan) => {
     if (!codeToScan.trim()) return;
 
-    const result = await checkInTicket(codeToScan, currentEventId);
+    const result = await checkInTicket(codeToScan, isAllEvents ? undefined : currentEventId);
     setScannerResult(result);
     setInputCode('');
 
@@ -86,9 +95,10 @@ export const ParticipantsScreen = () => {
       return;
     }
 
-    const headers = ['Kode Tiket', 'Nama Lengkap', 'NIM', 'Email', 'No. WhatsApp', 'Fakultas', 'Status Presensi', 'Waktu Presensi'];
+    const headers = ['Kode Tiket', 'Event', 'Nama Lengkap', 'NIM', 'Email', 'No. WhatsApp', 'Fakultas', 'Status Presensi', 'Waktu Presensi'];
     const rows = eventRegistrations.map((r) => [
       r.ticketCode,
+      `"${r.eventTitle}"`,
       `"${r.userName}"`,
       r.userNim,
       r.userEmail,
@@ -102,7 +112,10 @@ export const ParticipantsScreen = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Daftar_Peserta_${selectedEvent?.title.replace(/[^a-zA-Z0-9]/g, '_')}.csv`);
+    link.setAttribute(
+      'download',
+      `Daftar_Peserta_${(selectedEvent?.title || 'Semua_Event').replace(/[^a-zA-Z0-9]/g, '_')}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -127,13 +140,13 @@ export const ParticipantsScreen = () => {
               Presensi Peserta & Scanner QR
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Verifikasi tiket masuk kegiatan secara real-time melalui kamera scanner dan kelola presensi mahasiswa.
+              Pantau mahasiswa yang mendaftar di setiap event, verifikasi tiket QR, dan catat daftar hadir secara real-time.
             </p>
           </div>
 
-          <div className="w-full sm:w-72">
+          <div className="w-full sm:w-80">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-              Pilih Event Aktif:
+              Filter Event:
             </label>
             <select
               value={currentEventId}
@@ -143,11 +156,15 @@ export const ParticipantsScreen = () => {
               }}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#7048E8] shadow-2xs"
             >
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.title} ({e.status})
-                </option>
-              ))}
+              <option value="all">Semua Event ({registrations.length} Pendaftar)</option>
+              {events.map((e) => {
+                const count = registrations.filter((r) => r.eventId === e.id).length;
+                return (
+                  <option key={e.id} value={e.id}>
+                    {e.title} ({count} daftar)
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
@@ -156,7 +173,9 @@ export const ParticipantsScreen = () => {
           <div className="bg-white rounded-2xl p-4 border border-[#7048E8]/10 shadow-2xs">
             <span className="text-slate-400 text-[11px] font-bold uppercase tracking-wider block">Total Terdaftar</span>
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-display mt-0.5">{totalRegistered}</div>
-            <span className="text-[10px] text-slate-400">Dari {selectedEvent?.quota || 0} kuota</span>
+            <span className="text-[10px] text-slate-400">
+              {isAllEvents ? `Lintas ${events.length} event` : `Dari ${selectedEvent?.quota || 0} kuota`}
+            </span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-emerald-100 shadow-2xs">
@@ -434,6 +453,7 @@ export const ParticipantsScreen = () => {
                     <tr>
                       <th className="p-4">Kode Tiket</th>
                       <th className="p-4">Nama Peserta</th>
+                      <th className="p-4">Event yang Diikuti</th>
                       <th className="p-4">NIM & Jurusan</th>
                       <th className="p-4">Kontak</th>
                       <th className="p-4">Status Presensi</th>
@@ -445,6 +465,10 @@ export const ParticipantsScreen = () => {
                       <tr key={reg.id} className="hover:bg-slate-50 transition">
                         <td className="p-4 font-mono font-bold text-[#7048E8] whitespace-nowrap">{reg.ticketCode}</td>
                         <td className="p-4 font-semibold text-slate-900 whitespace-nowrap">{reg.userName}</td>
+                        <td className="p-4 min-w-[200px]">
+                          <div className="font-semibold text-slate-800 line-clamp-1">{reg.eventTitle}</div>
+                          <div className="text-[11px] text-slate-400">{reg.eventDate}</div>
+                        </td>
                         <td className="p-4 whitespace-nowrap">
                           <div>{reg.userNim || '-'}</div>
                           <div className="text-[11px] text-slate-400">{reg.userFaculty}</div>

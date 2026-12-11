@@ -39,7 +39,7 @@ export const AuthScreen = () => {
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  // Register form state (for new Mahasiswa / Panitia accounts)
+  // Register form state (for Mahasiswa / Panitia / Admin accounts)
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -48,6 +48,7 @@ export const AuthScreen = () => {
   const [faculty, setFaculty] = useState('Fakultas Ilmu Komputer');
   const [organization, setOrganization] = useState('');
   const [phone, setPhone] = useState('');
+  const [adminAuthCode, setAdminAuthCode] = useState('');
 
   const [errors, setErrors] = useState({});
 
@@ -58,8 +59,6 @@ export const AuthScreen = () => {
       preferredAuthRole === 'mahasiswa'
     ) {
       setLoginRole(preferredAuthRole);
-    }
-    if (preferredAuthRole === 'panitia' || preferredAuthRole === 'mahasiswa') {
       setRegisterRole(preferredAuthRole);
     }
   }, [preferredAuthRole]);
@@ -71,7 +70,7 @@ export const AuthScreen = () => {
         (p.email.toLowerCase() === email.trim().toLowerCase() ||
           (p.username && p.username.toLowerCase() === username.trim().toLowerCase())) &&
         !p.claimed &&
-        p.role !== 'admin'
+        p.role === registerRole
     );
     if (!matchedSeed && !name.trim()) newErrors.name = 'Nama lengkap wajib diisi';
     if (!email.trim()) newErrors.email = 'Email kampus wajib diisi';
@@ -82,6 +81,9 @@ export const AuthScreen = () => {
     }
     if (!matchedSeed && registerRole === 'panitia' && !organization.trim()) {
       newErrors.organization = 'Nama organisasi/himpunan wajib diisi';
+    }
+    if (registerRole === 'admin' && authStatus.adminClaimed && !adminAuthCode.trim()) {
+      newErrors.adminAuthCode = 'Masukkan password/kode otorisasi Admin aktif';
     }
 
     setErrors(newErrors);
@@ -119,9 +121,10 @@ export const AuthScreen = () => {
       password,
       role: registerRole,
       nim: registerRole === 'mahasiswa' ? nim.trim() : undefined,
-      organization: registerRole === 'panitia' ? organization.trim() : undefined,
+      organization: registerRole === 'panitia' ? organization.trim() : registerRole === 'admin' ? organization.trim() || 'Biro Kemahasiswaan & Alumni (BIMA)' : undefined,
       faculty,
       phone: phone.trim(),
+      adminAuthCode: registerRole === 'admin' ? adminAuthCode : undefined,
     });
     setIsSubmitting(false);
   };
@@ -300,36 +303,56 @@ export const AuthScreen = () => {
             </div>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
-              {/* Role choice only for registering a brand-new account */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRegisterRole('mahasiswa');
-                    setErrors({});
-                  }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs transition ${
-                    registerRole === 'mahasiswa'
-                      ? 'border-[#7048E8] bg-[#F1EDFF] text-[#7048E8] font-bold'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <GraduationCap className="w-4 h-4" /> Mahasiswa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRegisterRole('panitia');
-                    setErrors({});
-                  }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs transition ${
-                    registerRole === 'panitia'
-                      ? 'border-[#4169E1] bg-[#EBF1FF] text-[#4169E1] font-bold'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <UserCheck className="w-4 h-4" /> Panitia
-                </button>
+              {/* Role choice for account registration */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-2">Daftar Sebagai</label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegisterRole('mahasiswa');
+                      setErrors({});
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
+                      registerRole === 'mahasiswa'
+                        ? 'border-[#7048E8] bg-[#F1EDFF] text-[#7048E8] font-bold'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <GraduationCap className="w-4 h-4 shrink-0" />
+                    <span>Mahasiswa</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegisterRole('panitia');
+                      setErrors({});
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
+                      registerRole === 'panitia'
+                        ? 'border-[#4169E1] bg-[#EBF1FF] text-[#4169E1] font-bold'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <UserCheck className="w-4 h-4 shrink-0" />
+                    <span>Panitia</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegisterRole('admin');
+                      setErrors({});
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs transition ${
+                      registerRole === 'admin'
+                        ? 'border-[#4930A8] bg-[#F1EDFF] text-[#4930A8] font-bold'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>Admin</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -356,7 +379,13 @@ export const AuthScreen = () => {
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder={registerRole === 'panitia' ? 'panitia_ukm' : 'budisantoso'}
+                      placeholder={
+                        registerRole === 'admin'
+                          ? 'admin_bima'
+                          : registerRole === 'panitia'
+                          ? 'panitia_ukm'
+                          : 'budisantoso'
+                      }
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition font-mono"
                     />
                   </div>
@@ -371,7 +400,13 @@ export const AuthScreen = () => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={registerRole === 'panitia' ? 'panitia@kampus.ac.id' : 'budi@mahasiswa.ac.id'}
+                    placeholder={
+                      registerRole === 'admin'
+                        ? 'admin.baru@kampus.ac.id'
+                        : registerRole === 'panitia'
+                        ? 'panitia@kampus.ac.id'
+                        : 'budi@mahasiswa.ac.id'
+                    }
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#7048E8] focus:ring-3 focus:ring-[#7048E8]/15 text-sm transition"
                   />
                 </div>
@@ -411,6 +446,25 @@ export const AuthScreen = () => {
                     />
                   </div>
                   {errors.organization && <p className="text-xs text-rose-500 mt-1">{errors.organization}</p>}
+                </div>
+              )}
+
+              {registerRole === 'admin' && authStatus.adminClaimed && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Kode Otorisasi Admin (Password Admin Aktif)
+                  </label>
+                  <div className="relative">
+                    <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <input
+                      type="password"
+                      value={adminAuthCode}
+                      onChange={(e) => setAdminAuthCode(e.target.value)}
+                      placeholder="Masukkan password admin aktif"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#4930A8] focus:ring-3 focus:ring-[#4930A8]/15 text-sm transition"
+                    />
+                  </div>
+                  {errors.adminAuthCode && <p className="text-xs text-rose-500 mt-1">{errors.adminAuthCode}</p>}
                 </div>
               )}
 
